@@ -1,0 +1,1387 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>R-Hub — Central de Programas</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: #000000;
+      color: #f4f4f5;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .r-letter-glow {
+      filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.45));
+    }
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #ef4444;
+    }
+  </style>
+</head>
+<body class="bg-black text-zinc-100 antialiased selection:bg-red-500/30 selection:text-red-200 overflow-x-hidden">
+  <!-- Toast de notificação -->
+  <div id="toastBox" class="fixed bottom-4 right-4 z-[90] max-w-sm w-[calc(100%-2rem)] pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- Input oculto para importar arquivos HTML/HTM diretamente -->
+  <input type="file" id="quickImportHtmlInput" accept=".html,.htm,text/html" class="hidden" />
+  <!-- Input oculto para importar backup JSON -->
+  <input type="file" id="importJsonInput" accept="application/json,.json" class="hidden" />
+
+  <!-- MODAL: Alternar Acesso (Usuário x Editor) e configurar senha do Editor -->
+  <div id="accessModal" class="fixed inset-0 z-[75] bg-black/85 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="w-full max-w-lg rounded-2xl bg-[#111111] border border-[#1f1f23] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-[#1f1f23] flex items-center justify-between gap-3">
+        <div>
+          <h3 class="text-base sm:text-lg font-bold text-white">Controle de Acesso — R-Hub</h3>
+          <p class="text-xs text-zinc-400">Escolha entre acesso Usuário (somente execução) ou Editor (gestão completa)</p>
+        </div>
+        <button type="button" id="btnCloseAccessModal" aria-label="Fechar" class="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-900 transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <div class="rounded-xl bg-[#09090b] border border-zinc-800 p-3 text-xs text-zinc-300 leading-relaxed">
+          <span class="font-semibold text-red-400">Aviso de segurança (app estático):</span>
+          Em uma aplicação estática no navegador, a senha e o bloqueio de UI/estado impedem alterações acidentais no modo Usuário, mas não substituem autenticação de servidor.
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button type="button" id="btnSelectUserMode" class="p-4 rounded-2xl bg-[#09090b] border border-[#1f1f23] hover:border-zinc-600 text-left space-y-1 transition cursor-pointer">
+            <p class="text-sm font-bold text-white">Modo Usuário</p>
+            <p class="text-[11px] text-zinc-400">Apenas abre e executa programas. Sem importar, editar, remover ou backup.</p>
+          </button>
+
+          <button type="button" id="btnSelectEditorMode" class="p-4 rounded-2xl bg-[#09090b] border border-red-500/35 hover:border-red-500 text-left space-y-1 transition cursor-pointer">
+            <p class="text-sm font-bold text-red-300">Modo Editor</p>
+            <p class="text-[11px] text-zinc-400">Acesso total: importar HTML, anexar, editar, remover, restaurar e JSON.</p>
+          </button>
+        </div>
+
+        <div id="editorUnlockBox" class="rounded-xl bg-[#09090b] border border-[#1f1f23] p-4 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label for="editorPasscodeInput" class="text-xs font-semibold text-zinc-200">Senha do Modo Editor</label>
+            <span class="text-[11px] text-zinc-400">Acesso protegido</span>
+          </div>
+          <input type="password" id="editorPasscodeInput" placeholder="Digite a senha do Editor" class="w-full px-3.5 py-2.5 rounded-xl bg-[#111111] border border-[#1f1f23] focus:border-red-500/70 focus:outline-none text-sm text-white placeholder-zinc-500" />
+          <p id="accessModalFeedback" class="hidden text-xs text-red-400"></p>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button type="button" id="btnConfirmEditorMode" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white transition cursor-pointer">
+              Entrar como Editor
+            </button>
+          </div>
+        </div>
+
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Backdrop mobile para a aba lateral -->
+  <div id="sidebarBackdrop" class="fixed inset-0 z-30 bg-black/75 backdrop-blur-xs hidden lg:hidden"></div>
+
+  <div class="min-h-screen flex bg-black text-zinc-100">
+    <!-- ABA LATERAL (SIDEBAR) RECOLHÍVEL / EXPANSÍVEL -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-40 h-screen w-72 shrink-0 bg-[#09090b] border-r border-[#1f1f23] flex flex-col -translate-x-full lg:translate-x-0 transition-all duration-200">
+      <!-- Topo da Sidebar -->
+      <div class="h-16 px-4 border-b border-[#1f1f23] flex items-center justify-between gap-2 shrink-0">
+        <button type="button" id="btnSidebarHome" class="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group">
+          <span class="w-9 h-9 rounded-xl bg-red-500/10 border border-red-500/30 flex items-center justify-center shrink-0 group-hover:border-red-500 transition">
+            <svg class="w-4 h-4 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5Z" />
+            </svg>
+          </span>
+          <div class="sidebar-label min-w-0">
+            <p class="text-sm font-extrabold text-white tracking-tight truncate">R-Hub</p>
+            <p class="text-[10px] text-zinc-400 truncate">Navegação Lateral</p>
+          </div>
+        </button>
+
+        <div class="flex items-center gap-1">
+          <button type="button" id="btnCollapseSidebar" title="Recolher ou expandir aba lateral" aria-label="Recolher ou expandir aba lateral" class="hidden lg:inline-flex p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-900 transition cursor-pointer">
+            <svg id="collapseIconSvg" class="w-4 h-4 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+          <button type="button" id="btnCloseMobileSidebar" aria-label="Fechar menu lateral" class="lg:hidden p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-900 transition cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M18 6 6 18M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Conteúdo rolável da Sidebar -->
+      <div class="flex-1 overflow-y-auto p-3 space-y-5">
+        <!-- Acesso rápido -->
+        <div class="space-y-1">
+          <p class="sidebar-label px-2.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Geral</p>
+          <button type="button" id="btnSidebarDashboard" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold transition cursor-pointer">
+            <svg class="w-4 h-4 text-red-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+            </svg>
+            <span class="sidebar-label truncate">Painel de Cards</span>
+          </button>
+
+          <button type="button" id="btnSidebarImportHtml" data-editor-only="true" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-red-300 hover:text-white bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 transition cursor-pointer">
+            <svg class="w-4 h-4 text-red-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span class="sidebar-label truncate">Importar Arquivo HTML</span>
+          </button>
+
+          <button type="button" id="btnSidebarAttach" data-editor-only="true" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-200 hover:text-white bg-[#111111] hover:bg-zinc-900 border border-[#1f1f23] transition cursor-pointer">
+            <svg class="w-4 h-4 text-red-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span class="sidebar-label truncate">Anexar Programa</span>
+          </button>
+        </div>
+
+        <!-- Programas na Sidebar -->
+        <div class="space-y-1">
+          <div class="sidebar-label px-2.5 flex items-center justify-between">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Programas</span>
+            <span id="sidebarProgramCount" class="text-[10px] font-semibold text-zinc-400">0</span>
+          </div>
+          <div id="sidebarProgramsList" class="space-y-1 pt-1"></div>
+        </div>
+
+        <!-- Categorias na Sidebar -->
+        <div class="space-y-1">
+          <p class="sidebar-label px-2.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Categorias</p>
+          <div id="sidebarCategoriesList" class="space-y-1 pt-1"></div>
+        </div>
+      </div>
+
+      <!-- Rodapé utilitário da sidebar -->
+      <div id="sidebarEditorFooter" data-editor-only="true" class="p-3 border-t border-[#1f1f23] space-y-1.5 shrink-0 bg-[#09090b]">
+        <div class="grid grid-cols-2 gap-1.5">
+          <button type="button" id="btnSidebarExportJson" class="px-2.5 py-2 rounded-xl text-[11px] font-semibold bg-[#111111] hover:bg-zinc-900 text-zinc-200 border border-[#1f1f23] transition cursor-pointer truncate">
+            Exportar JSON
+          </button>
+          <button type="button" id="btnSidebarImportJson" class="px-2.5 py-2 rounded-xl text-[11px] font-semibold bg-[#111111] hover:bg-zinc-900 text-zinc-200 border border-[#1f1f23] transition cursor-pointer truncate">
+            Importar JSON
+          </button>
+        </div>
+        <button type="button" id="btnSidebarRestore" class="w-full px-3 py-2 rounded-xl text-[11px] font-semibold bg-red-950/50 hover:bg-red-950/80 text-red-300 border border-red-500/25 transition cursor-pointer truncate">
+          Restaurar Padrão
+        </button>
+      </div>
+    </aside>
+
+    <!-- ÁREA DIREITA PRINCIPAL -->
+    <div class="flex-1 min-w-0 flex flex-col">
+      <!-- TOPBAR FIXA -->
+      <header class="sticky top-0 z-20 h-16 bg-[#09090b]/95 backdrop-blur-md border-b border-[#1f1f23] px-4 sm:px-6 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <button type="button" id="btnOpenMobileSidebar" aria-label="Abrir menu lateral" class="lg:hidden p-2 rounded-xl bg-[#111111] border border-[#1f1f23] text-zinc-200 hover:text-white transition cursor-pointer shrink-0">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M3 6h18M3 12h18M3 18h18" />
+            </svg>
+          </button>
+
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">R-Hub</h1>
+            <p class="hidden sm:block text-[11px] text-zinc-400 truncate">Central de Programas e Ferramentas</p>
+          </div>
+        </div>
+
+        <!-- Ações principais + Seletor de Acesso + Logo "R" vermelha isolada no canto superior direito -->
+        <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <button type="button" id="btnOpenAccessModal" title="Alternar entre acesso Usuário e Editor" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold bg-[#111111] hover:bg-zinc-900 text-zinc-200 border border-[#1f1f23] hover:border-red-500/40 transition cursor-pointer">
+            <span id="roleStatusDot" class="w-2 h-2 rounded-full bg-red-500"></span>
+            <span id="roleStatusLabel">Modo: Editor</span>
+          </button>
+
+          <button type="button" id="btnImportHtmlTop" data-editor-only="true" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#111111] hover:bg-zinc-900 text-red-300 border border-red-500/35 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>Importar HTML</span>
+          </button>
+
+          <button type="button" id="btnOpenAttachTop" data-editor-only="true" class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white shadow-md shadow-red-950/40 transition cursor-pointer">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            <span class="hidden sm:inline">Anexar Programa</span>
+            <span class="sm:hidden">Anexar</span>
+          </button>
+
+          <!-- Logo "R" vermelha isolada no canto superior direito -->
+          <div aria-label="R" class="w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center select-none shrink-0">
+            <svg viewBox="0 0 100 100" class="w-8 h-8 sm:w-9 sm:h-9 r-letter-glow" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M28 84V18" stroke="#ef4444" stroke-width="11" stroke-linecap="round" />
+              <path d="M28 18H58C71 18 79 25 79 36C79 47 71 54 58 54H28" stroke="#ef4444" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M52 54L80 84" stroke="#ef4444" stroke-width="11" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+        </div>
+      </header>
+
+      <!-- VISUALIZAÇÃO 1: PAINEL EM CARDS -->
+      <main id="dashboardView" class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+        <!-- Card principal de boas-vindas e controles -->
+        <section class="rounded-2xl bg-[#111111] border border-[#1f1f23] p-5 sm:p-6 shadow-xl space-y-4">
+          <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="space-y-1">
+              <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-red-500/10 border border-red-500/25 text-[11px] font-semibold text-red-300">
+                <span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>
+                <span>R-Hub • Central de Programas</span>
+              </div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Meus Programas</h2>
+              <p class="text-xs sm:text-sm text-zinc-400">
+                Abra ferramentas ou importe arquivos <code class="text-zinc-200">.html</code> para executar em tela cheia interna.
+              </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-3 py-1.5 rounded-xl bg-[#09090b] border border-[#1f1f23] text-xs text-zinc-300">
+                Total: <strong id="totalProgramsBadge" class="text-white">0</strong>
+              </span>
+              <button type="button" id="btnExportJson" data-editor-only="true" class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#09090b] hover:bg-zinc-900 text-zinc-200 border border-[#1f1f23] transition cursor-pointer">
+                Exportar JSON
+              </button>
+              <button type="button" id="btnImportJson" data-editor-only="true" class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#09090b] hover:bg-zinc-900 text-zinc-200 border border-[#1f1f23] transition cursor-pointer">
+                Importar JSON
+              </button>
+              <button type="button" id="btnRestoreDefaults" data-editor-only="true" class="px-3 py-2 rounded-xl text-xs font-semibold bg-[#09090b] hover:bg-red-950/40 text-red-300 border border-[#1f1f23] hover:border-red-500/40 transition cursor-pointer">
+                Restaurar Padrão
+              </button>
+            </div>
+          </div>
+
+          <!-- Busca e filtro por categoria -->
+          <div class="flex flex-col sm:flex-row gap-3 pt-2 border-t border-[#1f1f23]">
+            <div class="relative flex-1">
+              <input type="search" id="searchProgramsInput" placeholder="Buscar programa por nome ou descrição..." class="w-full pl-9 pr-4 py-2.5 rounded-xl bg-[#09090b] border border-[#1f1f23] focus:border-red-500/70 focus:outline-none text-sm text-white placeholder-zinc-500" />
+              <svg class="w-4 h-4 text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.3-4.3" />
+              </svg>
+            </div>
+
+            <select id="categoryFilterSelect" aria-label="Filtrar por categoria" class="px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-[#1f1f23] focus:border-red-500/70 focus:outline-none text-sm text-zinc-200 cursor-pointer">
+              <option value="">Todas as categorias</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- Grade de Cards dos Programas -->
+        <div id="programsCardsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"></div>
+
+        <!-- Estado vazio quando nenhum card corresponde -->
+        <div id="emptyStateBox" class="hidden rounded-2xl bg-[#111111] border border-dashed border-[#1f1f23] p-10 text-center space-y-4">
+          <p class="text-base font-semibold text-white">Nenhum programa encontrado</p>
+          <p class="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto">
+            Importe um arquivo <code class="text-zinc-200">.html</code>, limpe o filtro ou restaure a lista padrão.
+          </p>
+          <div class="flex flex-wrap items-center justify-center gap-2.5">
+            <button type="button" id="btnEmptyImportHtml" data-editor-only="true" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white transition cursor-pointer">
+              Importar HTML
+            </button>
+            <button type="button" id="btnEmptyClearFilter" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#09090b] hover:bg-zinc-900 text-zinc-200 border border-[#1f1f23] transition cursor-pointer">
+              Mostrar Todos
+            </button>
+            <button type="button" id="btnEmptyRestore" data-editor-only="true" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#09090b] hover:bg-zinc-900 text-zinc-200 border border-[#1f1f23] transition cursor-pointer">
+              Restaurar Padrão
+            </button>
+          </div>
+        </div>
+      </main>
+
+      <!-- VISUALIZAÇÃO 2: ÁREA INTERNA EXPANDIDA DO PROGRAMA ABERTO (100% LARGURA E ALTURA) -->
+      <section id="programWorkspaceView" class="hidden flex-1 flex flex-col w-full min-h-[calc(100vh-4rem)] bg-black">
+        <div class="h-12 px-4 bg-[#09090b] border-b border-[#1f1f23] flex items-center justify-between gap-3 shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button type="button" id="btnBackToHub" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#111111] hover:bg-zinc-900 text-white border border-[#1f1f23] transition cursor-pointer shrink-0">
+              <svg class="w-3.5 h-3.5 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="m15 18-6-6 6-6" />
+              </svg>
+              <span>Voltar ao R-Hub</span>
+            </button>
+            <span id="workspaceProgramTitle" class="text-xs sm:text-sm font-bold text-white truncate"></span>
+          </div>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="btnWorkspaceEdit" data-editor-only="true" class="px-3 py-1.5 rounded-xl text-xs font-medium bg-[#111111] hover:bg-zinc-900 text-zinc-200 border border-[#1f1f23] transition cursor-pointer">
+              Editar
+            </button>
+            <button type="button" id="btnWorkspaceDelete" data-editor-only="true" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-red-950/60 hover:bg-red-900/80 text-red-200 border border-red-500/35 transition cursor-pointer">
+              Remover
+            </button>
+          </div>
+        </div>
+
+        <div id="workspaceContentHost" class="flex-1 w-full h-full min-h-[calc(100vh-7rem)] bg-black"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- MODAL: ANEXAR / IMPORTAR HTML / EDITAR PROGRAMA -->
+  <div id="programModal" class="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="w-full max-w-2xl rounded-2xl bg-[#111111] border border-[#1f1f23] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-[#1f1f23] flex items-center justify-between gap-3">
+        <div>
+          <h3 id="programModalTitle" class="text-base sm:text-lg font-bold text-white">Anexar / Importar Programa HTML</h3>
+          <p class="text-xs text-zinc-400">Selecione um arquivo .html/.htm ou cole código HTML completo para executar em tela cheia interna</p>
+        </div>
+        <button type="button" id="btnCloseProgramModal" aria-label="Fechar modal" class="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-900 transition cursor-pointer">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M18 6 6 18M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="programForm" class="p-5 overflow-y-auto space-y-4">
+        <input type="hidden" id="editingProgramId" />
+
+        <!-- Importação direta de arquivo HTML/HTM dentro do modal -->
+        <div class="rounded-2xl bg-[#09090b] border border-dashed border-red-500/40 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="space-y-0.5">
+            <p class="text-xs font-bold text-red-300">Importar arquivo HTML (.html / .htm)</p>
+            <p id="modalHtmlFileLabel" class="text-[11px] text-zinc-400">Carrega automaticamente o código e sugere o título do programa.</p>
+          </div>
+          <label class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white cursor-pointer shrink-0 transition">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span>Escolher Arquivo HTML</span>
+            <input type="file" id="modalHtmlFileInput" accept=".html,.htm,text/html" class="hidden" />
+          </label>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="progNameInput" class="block text-xs font-semibold text-zinc-300 mb-1.5">Nome do Programa *</label>
+            <input type="text" id="progNameInput" required placeholder="Ex: Utilitário HTML" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-[#1f1f23] focus:border-red-500/70 focus:outline-none text-sm text-white placeholder-zinc-500" />
+          </div>
+          <div>
+            <label for="progCategoryInput" class="block text-xs font-semibold text-zinc-300 mb-1.5">Categoria</label>
+            <input type="text" id="progCategoryInput" placeholder="Ex: Utilitários, HTML Importado" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-[#1f1f23] focus:border-red-500/70 focus:outline-none text-sm text-white placeholder-zinc-500" />
+          </div>
+        </div>
+
+        <div>
+          <label for="progDescInput" class="block text-xs font-semibold text-zinc-300 mb-1.5">Descrição</label>
+          <input type="text" id="progDescInput" placeholder="Breve descrição do que o programa faz..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-[#1f1f23] focus:border-red-500/70 focus:outline-none text-sm text-white placeholder-zinc-500" />
+        </div>
+
+        <div>
+          <span class="block text-xs font-semibold text-zinc-300 mb-2">Ícone SVG Vermelho</span>
+          <div id="iconPickerGrid" class="grid grid-cols-4 sm:grid-cols-8 gap-2"></div>
+        </div>
+
+        <div>
+          <label for="progHtmlCodeInput" class="block text-xs font-semibold text-zinc-300 mb-1.5">Código HTML do Programa (opcional se usar URL externa)</label>
+          <textarea id="progHtmlCodeInput" rows="7" placeholder="<!DOCTYPE html><html>...</html> ou cole o HTML completo aqui" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-[#1f1f23] focus:border-red-500/70 focus:outline-none text-xs font-mono text-zinc-200 placeholder-zinc-600"></textarea>
+        </div>
+
+        <div>
+          <label for="progUrlInput" class="block text-xs font-semibold text-zinc-300 mb-1.5">URL externa (opcional)</label>
+          <input type="url" id="progUrlInput" placeholder="https://exemplo.com/ferramenta.html" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-[#1f1f23] focus:border-red-500/70 focus:outline-none text-sm text-white placeholder-zinc-500" />
+        </div>
+
+        <div class="pt-2 border-t border-[#1f1f23] flex flex-wrap items-center justify-between gap-3">
+          <button type="button" id="btnDeleteFromModal" class="hidden px-4 py-2.5 rounded-xl text-xs font-semibold bg-red-950/70 hover:bg-red-900/80 text-red-200 border border-red-500/35 transition cursor-pointer">
+            Remover Programa
+          </button>
+
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" id="btnCancelProgramModal" class="px-4 py-2.5 rounded-xl text-xs font-semibold bg-[#09090b] hover:bg-zinc-900 text-zinc-300 border border-[#1f1f23] transition cursor-pointer">
+              Cancelar
+            </button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white transition cursor-pointer">
+              Salvar Programa
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DE CONFIRMAÇÃO -->
+  <div id="confirmModal" class="fixed inset-0 z-[80] bg-black/85 backdrop-blur-xs hidden items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-[#111111] border border-[#1f1f23] shadow-2xl p-5 space-y-4">
+      <div class="space-y-1.5">
+        <h3 id="confirmTitle" class="text-base font-bold text-white">Confirmar ação</h3>
+        <p id="confirmMessage" class="text-xs sm:text-sm text-zinc-400 leading-relaxed"></p>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button type="button" id="btnConfirmCancel" class="px-4 py-2 rounded-xl text-xs font-semibold bg-[#09090b] hover:bg-zinc-900 text-zinc-300 border border-[#1f1f23] transition cursor-pointer">
+          Cancelar
+        </button>
+        <button type="button" id="btnConfirmOk" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white transition cursor-pointer">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Namespace da versão v9 com controle de acesso Editor / Usuário
+      const PROGRAMS_STORAGE_KEY = 'r_hub_v9_roles_access';
+      const ACCESS_STORAGE_KEY = 'r_hub_v9_access_state';
+      const DEFAULT_EDITOR_PASSCODE = [56, 54, 52, 50, 51, 56].map(function (c) { return String.fromCharCode(c); }).join('');
+
+      const SVG_ICONS = {
+        'html-code': '<svg class="w-5 h-5 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+        'cloud-save': '<svg class="w-5 h-5 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path d="M12 12v7"/><path d="m9 16 3 3 3-3"/></svg>',
+        'car-list': '<svg class="w-5 h-5 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9L18 10l-2-4H8L6 10l-2.5 1.1C2.7 11.3 2 12.1 2 13v3c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="17" r="2"/></svg>',
+        'wrench': '<svg class="w-5 h-5 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>',
+        'terminal': '<svg class="w-5 h-5 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>',
+        'layers': '<svg class="w-5 h-5 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>',
+        'database': '<svg class="w-5 h-5 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 9 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>',
+        'rocket': '<svg class="w-5 h-5 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/></svg>',
+      };
+
+      function getDefaultPrograms() {
+        return [];
+      }
+
+      let programs = [];
+      let accessState = { role: 'editor', editorPasscode: DEFAULT_EDITOR_PASSCODE };
+      let activeProgramId = null;
+      let activeCategoryFilter = '';
+      let searchTerm = '';
+      let selectedIcon = 'html-code';
+      let sidebarCollapsed = false;
+      let confirmActionCallback = null;
+
+      function isEditor() {
+        return accessState && accessState.role === 'editor';
+      }
+
+      function requireEditor(actionLabel) {
+        const label = actionLabel || 'executar esta ação';
+        if (isEditor()) return true;
+        showToast('Acesso Usuário: não é permitido ' + label + '.', 'error');
+        return false;
+      }
+
+      function loadAccessState() {
+        accessState = { role: 'user', editorPasscode: DEFAULT_EDITOR_PASSCODE };
+        saveAccessState();
+      }
+
+      function saveAccessState() {
+        try {
+          localStorage.setItem(ACCESS_STORAGE_KEY, JSON.stringify(accessState));
+        } catch (_) {}
+      }
+
+      function applyRoleUI() {
+        const editor = isEditor();
+        const dot = document.getElementById('roleStatusDot');
+        const label = document.getElementById('roleStatusLabel');
+        const hint = document.getElementById('currentPasscodeHint');
+
+        if (dot) {
+          dot.className = editor ? 'w-2 h-2 rounded-full bg-red-500' : 'w-2 h-2 rounded-full bg-zinc-400';
+        }
+        if (label) {
+          label.textContent = editor ? 'Modo: Editor' : 'Modo: Usuário';
+        }
+        if (hint) {
+          hint.textContent = accessState.editorPasscode ? 'configurada' : 'desativada';
+        }
+
+        document.querySelectorAll('[data-editor-only="true"]').forEach((el) => {
+          el.classList.toggle('hidden', !editor);
+        });
+
+        if (!editor) {
+          closeProgramModal();
+          const quickHtml = document.getElementById('quickImportHtmlInput');
+          const jsonInp = document.getElementById('importJsonInput');
+          if (quickHtml) quickHtml.value = '';
+          if (jsonInp) jsonInp.value = '';
+        }
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message, type) {
+        const variant = type || 'info';
+        const container = document.getElementById('toastBox');
+        if (!container) return;
+        const el = document.createElement('div');
+        const borderClass =
+          variant === 'error'
+            ? 'border-red-500/60 bg-red-950/90 text-red-100'
+            : variant === 'success'
+            ? 'border-emerald-500/50 bg-zinc-950/95 text-emerald-200'
+            : 'border-[#1f1f23] bg-[#111111]/95 text-zinc-100';
+        el.className = 'px-4 py-3 rounded-xl border text-xs font-semibold shadow-2xl transition-all duration-200 ' + borderClass;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(function () {
+          el.style.opacity = '0';
+          setTimeout(function () {
+            el.remove();
+          }, 220);
+        }, 2800);
+      }
+
+      function openConfirm(title, message, okLabel, onConfirm) {
+        const modal = document.getElementById('confirmModal');
+        const titleEl = document.getElementById('confirmTitle');
+        const msgEl = document.getElementById('confirmMessage');
+        const okBtn = document.getElementById('btnConfirmOk');
+        if (!modal || !titleEl || !msgEl || !okBtn) return;
+        titleEl.textContent = title;
+        msgEl.textContent = message;
+        okBtn.textContent = okLabel || 'Confirmar';
+        confirmActionCallback = onConfirm;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeConfirm() {
+        const modal = document.getElementById('confirmModal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        confirmActionCallback = null;
+      }
+
+      function loadAllState() {
+        try {
+          const rawProgs = localStorage.getItem(PROGRAMS_STORAGE_KEY);
+          if (rawProgs) {
+            const parsed = JSON.parse(rawProgs);
+            if (Array.isArray(parsed)) {
+              programs = parsed;
+            } else {
+              programs = getDefaultPrograms();
+            }
+          } else {
+            programs = getDefaultPrograms();
+            saveProgramsState();
+          }
+        } catch (_) {
+          programs = getDefaultPrograms();
+        }
+      }
+
+      function saveProgramsState() {
+        try {
+          localStorage.setItem(PROGRAMS_STORAGE_KEY, JSON.stringify(programs));
+        } catch (_) {
+          showToast('Não foi possível salvar no armazenamento local.', 'error');
+        }
+      }
+
+      function nowStamp() {
+        const d = new Date();
+        const pad = function (n) { return String(n).padStart(2, '0'); };
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '_' + pad(d.getHours()) + '-' + pad(d.getMinutes());
+      }
+
+      function removeProgram(id) {
+        if (!requireEditor('remover programas')) return;
+        const prog = programs.find(function (p) { return p.id === id; });
+        if (!prog) return;
+        openConfirm(
+          'Remover programa',
+          'Deseja remover "' + prog.name + '" do R-Hub?',
+          'Remover',
+          function () {
+            if (!requireEditor('remover programas')) return;
+            programs = programs.filter(function (p) { return p.id !== id; });
+            saveProgramsState();
+            const progModal = document.getElementById('programModal');
+            if (progModal && !progModal.classList.contains('hidden')) {
+              closeProgramModal();
+            }
+            if (activeProgramId === id) {
+              activeProgramId = null;
+            }
+            renderUI();
+            showToast('"' + prog.name + '" removido.');
+          }
+        );
+      }
+
+      function restoreDefaults() {
+        if (!requireEditor('restaurar o padrão')) return;
+        openConfirm(
+          'Restaurar padrão',
+          'Deseja restaurar os programas padrão do R-Hub?',
+          'Restaurar',
+          function () {
+            if (!requireEditor('restaurar o padrão')) return;
+            programs = getDefaultPrograms();
+            saveProgramsState();
+            activeProgramId = null;
+            activeCategoryFilter = '';
+            searchTerm = '';
+            const searchInput = document.getElementById('searchProgramsInput');
+            if (searchInput) searchInput.value = '';
+            renderUI();
+            showToast('Lista padrão restaurada!', 'success');
+          }
+        );
+      }
+
+      function extractHtmlTitle(htmlString, fallbackName) {
+        const titleMatch = String(htmlString || '').match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        if (titleMatch && titleMatch[1] && titleMatch[1].trim()) {
+          return titleMatch[1].trim().slice(0, 80);
+        }
+        return String(fallbackName || 'Programa HTML').replace(/\.(html|htm)$/i, '').trim() || 'Programa HTML';
+      }
+
+      function importHtmlFileDirectly(file) {
+        if (!requireEditor('importar arquivos HTML')) return;
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          if (!requireEditor('importar arquivos HTML')) return;
+          const htmlCode = String(reader.result || '');
+          const progName = extractHtmlTitle(htmlCode, file.name);
+          const newProg = {
+            id: 'prog-html-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            name: progName,
+            category: 'HTML Importado',
+            description: 'Importado de ' + file.name,
+            icon: 'html-code',
+            type: 'html-app',
+            htmlContent: htmlCode,
+            url: '',
+          };
+          programs.unshift(newProg);
+          saveProgramsState();
+          renderUI();
+          showToast('Programa HTML "' + progName + '" importado!', 'success');
+        };
+        reader.readAsText(file);
+      }
+
+      function exportBackupJson() {
+        if (!requireEditor('exportar backup')) return;
+        try {
+          const payload = {
+            app: 'R-Hub',
+            version: 9,
+            exportedAt: new Date().toISOString(),
+            programs: programs,
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'r-hub-v9-backup-' + nowStamp() + '.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          showToast('Backup JSON exportado!', 'success');
+        } catch (_) {
+          showToast('Erro ao exportar backup JSON.', 'error');
+        }
+      }
+
+      function importBackupJson(file) {
+        if (!requireEditor('importar backup')) return;
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          if (!requireEditor('importar backup')) return;
+          try {
+            const parsed = JSON.parse(String(reader.result || '{}'));
+            if (!Array.isArray(parsed.programs)) {
+              showToast('JSON inválido: lista de programas não encontrada.', 'error');
+              return;
+            }
+            programs = parsed.programs;
+            saveProgramsState();
+            activeProgramId = null;
+            activeCategoryFilter = '';
+            renderUI();
+            showToast('Backup JSON importado com sucesso!', 'success');
+          } catch (_) {
+            showToast('Falha ao ler arquivo JSON.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      function applySidebarCollapsedState() {
+        const sidebar = document.getElementById('sidebar');
+        const collapseIcon = document.getElementById('collapseIconSvg');
+        if (!sidebar) return;
+
+        if (sidebarCollapsed) {
+          sidebar.classList.remove('w-72');
+          sidebar.classList.add('w-20');
+          sidebar.querySelectorAll('.sidebar-label').forEach(function (el) { el.classList.add('lg:hidden'); });
+          if (collapseIcon) collapseIcon.style.transform = 'rotate(180deg)';
+        } else {
+          sidebar.classList.remove('w-20');
+          sidebar.classList.add('w-72');
+          sidebar.querySelectorAll('.sidebar-label').forEach(function (el) { el.classList.remove('lg:hidden'); });
+          if (collapseIcon) collapseIcon.style.transform = 'rotate(0deg)';
+        }
+      }
+
+      function closeMobileSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('sidebarBackdrop');
+        if (sidebar) sidebar.classList.add('-translate-x-full');
+        if (backdrop) backdrop.classList.add('hidden');
+      }
+
+      function openMobileSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        const backdrop = document.getElementById('sidebarBackdrop');
+        if (sidebar) sidebar.classList.remove('-translate-x-full');
+        if (backdrop) backdrop.classList.remove('hidden');
+      }
+
+      function renderSidebar() {
+        const countEl = document.getElementById('sidebarProgramCount');
+        const progListEl = document.getElementById('sidebarProgramsList');
+        const catListEl = document.getElementById('sidebarCategoriesList');
+        const dashBtn = document.getElementById('btnSidebarDashboard');
+
+        if (countEl) countEl.textContent = String(programs.length);
+
+        if (dashBtn) {
+          const isDash = !activeProgramId;
+          dashBtn.className = isDash
+            ? 'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold bg-red-600 text-white shadow-sm transition cursor-pointer'
+            : 'w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-zinc-300 hover:text-white hover:bg-zinc-900 transition cursor-pointer';
+        }
+
+        if (progListEl) {
+          progListEl.innerHTML = programs.map(function (p) {
+            const isActive = activeProgramId === p.id;
+            const iconHtml = SVG_ICONS[p.icon] || SVG_ICONS['html-code'];
+            return (
+              '<button type="button" data-sidebar-open="' + escapeHtml(p.id) + '" title="' + escapeHtml(p.name) + '" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ' +
+              (isActive
+                ? 'bg-red-500/20 text-red-200 border border-red-500/40'
+                : 'text-zinc-300 hover:text-white hover:bg-zinc-900 border border-transparent') +
+              '"><span class="w-4 h-4 shrink-0 flex items-center justify-center [&>svg]:w-4 [&>svg]:h-4">' +
+              iconHtml +
+              '</span><span class="sidebar-label truncate">' +
+              escapeHtml(p.name) +
+              '</span></button>'
+            );
+          }).join('');
+        }
+
+        const categories = Array.from(new Set(programs.map(function (p) { return p.category || 'Geral'; })));
+        if (catListEl) {
+          catListEl.innerHTML =
+            '<button type="button" data-sidebar-cat="" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ' +
+            (!activeProgramId && activeCategoryFilter === ''
+              ? 'bg-zinc-900 text-red-300 border border-red-500/30'
+              : 'text-zinc-400 hover:text-white hover:bg-zinc-900/70 border border-transparent') +
+            '"><span class="w-2 h-2 rounded-full bg-red-500 shrink-0"></span><span class="sidebar-label truncate">Todas</span></button>' +
+            categories.map(function (cat) {
+              const selected = !activeProgramId && activeCategoryFilter === cat;
+              return (
+                '<button type="button" data-sidebar-cat="' + escapeHtml(cat) + '" title="' + escapeHtml(cat) + '" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition cursor-pointer ' +
+                (selected
+                  ? 'bg-zinc-900 text-red-300 border border-red-500/30'
+                  : 'text-zinc-400 hover:text-white hover:bg-zinc-900/70 border border-transparent') +
+                '"><span class="w-2 h-2 rounded-full bg-zinc-600 shrink-0"></span><span class="sidebar-label truncate">' +
+                escapeHtml(cat) +
+                '</span></button>'
+              );
+            }).join('');
+        }
+
+        applySidebarCollapsedState();
+      }
+
+      function renderCardsGrid() {
+        const grid = document.getElementById('programsCardsGrid');
+        const emptyBox = document.getElementById('emptyStateBox');
+        const totalBadge = document.getElementById('totalProgramsBadge');
+        const catSelect = document.getElementById('categoryFilterSelect');
+
+        if (totalBadge) totalBadge.textContent = String(programs.length);
+
+        const categories = Array.from(new Set(programs.map(function (p) { return p.category || 'Geral'; })));
+        if (catSelect) {
+          catSelect.innerHTML = '<option value="">Todas as categorias</option>' +
+            categories.map(function (c) {
+              return '<option value="' + escapeHtml(c) + '"' + (activeCategoryFilter === c ? ' selected' : '') + '>' + escapeHtml(c) + '</option>';
+            }).join('');
+        }
+
+        const filtered = programs.filter(function (p) {
+          const matchCat = !activeCategoryFilter || (p.category || 'Geral') === activeCategoryFilter;
+          const q = searchTerm.trim().toLowerCase();
+          const matchSearch =
+            !q ||
+            (p.name || '').toLowerCase().includes(q) ||
+            (p.description || '').toLowerCase().includes(q) ||
+            (p.category || '').toLowerCase().includes(q);
+          return matchCat && matchSearch;
+        });
+
+        if (!grid || !emptyBox) return;
+
+        if (filtered.length === 0) {
+          grid.innerHTML = '';
+          emptyBox.classList.remove('hidden');
+          return;
+        }
+
+        emptyBox.classList.add('hidden');
+        grid.innerHTML = filtered
+          .map(function (prog) {
+            const iconHtml = SVG_ICONS[prog.icon] || SVG_ICONS['html-code'];
+            const badgeText = prog.type === 'html-app' ? 'HTML Importado' : 'Programa';
+
+            return (
+              '<article class="rounded-2xl bg-[#111111] border border-[#1f1f23] hover:border-red-500/45 p-5 flex flex-col justify-between gap-4 shadow-lg transition">' +
+                '<div class="space-y-3">' +
+                  '<div class="flex items-start justify-between gap-3">' +
+                    '<div class="w-11 h-11 rounded-xl bg-red-500/10 border border-red-500/25 flex items-center justify-center shrink-0">' +
+                      iconHtml +
+                    '</div>' +
+                    '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#09090b] text-zinc-300 border border-[#1f1f23]">' +
+                      escapeHtml(badgeText) +
+                    '</span>' +
+                  '</div>' +
+                  '<div class="space-y-1">' +
+                    '<p class="text-[11px] font-semibold text-red-400">' + escapeHtml(prog.category || 'Geral') + '</p>' +
+                    '<h3 class="text-base font-bold text-white leading-snug">' + escapeHtml(prog.name) + '</h3>' +
+                    '<p class="text-xs text-zinc-400 leading-relaxed">' + escapeHtml(prog.description || '') + '</p>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="pt-3 border-t border-[#1f1f23]/90 flex items-center justify-between gap-2 flex-wrap">' +
+                  '<button type="button" data-open-id="' + escapeHtml(prog.id) + '" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-500 text-white transition cursor-pointer">' +
+                    '<span>Abrir</span>' +
+                    '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M5 12h14M13 5l7 7-7 7"/></svg>' +
+                  '</button>' +
+                  (isEditor()
+                    ? '<div class="flex items-center gap-1.5">' +
+                        '<button type="button" data-edit-id="' + escapeHtml(prog.id) + '" class="px-2.5 py-2 rounded-xl text-xs font-medium bg-[#09090b] hover:bg-zinc-900 text-zinc-300 border border-[#1f1f23] transition cursor-pointer">Editar</button>' +
+                        '<button type="button" data-delete-id="' + escapeHtml(prog.id) + '" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-red-950/60 hover:bg-red-900/80 text-red-200 border border-red-500/30 transition cursor-pointer">Remover</button>' +
+                      '</div>'
+                    : '') +
+                '</div>' +
+              '</article>'
+            );
+          })
+          .join('');
+      }
+
+      function renderWorkspace() {
+        const dash = document.getElementById('dashboardView');
+        const work = document.getElementById('programWorkspaceView');
+        const host = document.getElementById('workspaceContentHost');
+        const titleEl = document.getElementById('workspaceProgramTitle');
+
+        if (!activeProgramId) {
+          if (work) work.classList.add('hidden');
+          if (dash) dash.classList.remove('hidden');
+          if (host) host.innerHTML = '';
+          return;
+        }
+
+        const prog = programs.find(function (p) { return p.id === activeProgramId; });
+        if (!prog) {
+          activeProgramId = null;
+          if (work) work.classList.add('hidden');
+          if (dash) dash.classList.remove('hidden');
+          return;
+        }
+
+        if (dash) dash.classList.add('hidden');
+        if (work) work.classList.remove('hidden');
+        if (titleEl) titleEl.textContent = prog.name;
+        if (!host) return;
+
+        host.innerHTML = '';
+
+        const iframe = document.createElement('iframe');
+        iframe.className = 'w-full h-full min-h-[calc(100vh-7rem)] border-0 block bg-black';
+        iframe.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-same-origin');
+
+        if (prog.htmlContent && prog.htmlContent.trim()) {
+          iframe.srcdoc = prog.htmlContent;
+        } else if (prog.url && prog.url.trim()) {
+          iframe.src = prog.url.trim();
+        } else {
+          host.innerHTML = '<div class="p-8 text-center text-sm text-zinc-400">Nenhum código HTML ou URL configurado para este programa.</div>';
+          return;
+        }
+
+        host.appendChild(iframe);
+      }
+
+      function renderUI() {
+        renderSidebar();
+        renderCardsGrid();
+        renderWorkspace();
+        applyRoleUI();
+      }
+
+      function renderIconPicker() {
+        const grid = document.getElementById('iconPickerGrid');
+        if (!grid) return;
+        grid.innerHTML = Object.keys(SVG_ICONS)
+          .map(function (key) {
+            const active = selectedIcon === key;
+            return (
+              '<button type="button" data-pick-icon="' + escapeHtml(key) + '" class="p-2.5 rounded-xl border flex items-center justify-center transition cursor-pointer ' +
+              (active ? 'bg-red-500/20 border-red-500' : 'bg-[#09090b] border-[#1f1f23] hover:border-zinc-700') +
+              '">' +
+                SVG_ICONS[key] +
+              '</button>'
+            );
+          })
+          .join('');
+      }
+
+      function openProgramModal(programObj) {
+        if (!requireEditor(programObj ? 'editar programas' : 'anexar programas')) return;
+        const modal = document.getElementById('programModal');
+        const titleEl = document.getElementById('programModalTitle');
+        const editIdEl = document.getElementById('editingProgramId');
+        const nameEl = document.getElementById('progNameInput');
+        const catEl = document.getElementById('progCategoryInput');
+        const descEl = document.getElementById('progDescInput');
+        const codeEl = document.getElementById('progHtmlCodeInput');
+        const urlEl = document.getElementById('progUrlInput');
+        const fileLabel = document.getElementById('modalHtmlFileLabel');
+        const delBtn = document.getElementById('btnDeleteFromModal');
+
+        if (!modal) return;
+
+        if (programObj) {
+          if (titleEl) titleEl.textContent = 'Editar Programa';
+          if (editIdEl) editIdEl.value = programObj.id;
+          if (nameEl) nameEl.value = programObj.name || '';
+          if (catEl) catEl.value = programObj.category || '';
+          if (descEl) descEl.value = programObj.description || '';
+          if (codeEl) codeEl.value = programObj.htmlContent || '';
+          if (urlEl) urlEl.value = programObj.url || '';
+          if (fileLabel) fileLabel.textContent = 'Carrega automaticamente o código e sugere o título do programa.';
+          selectedIcon = programObj.icon || 'html-code';
+          if (delBtn) delBtn.classList.remove('hidden');
+        } else {
+          if (titleEl) titleEl.textContent = 'Anexar / Importar Programa HTML';
+          if (editIdEl) editIdEl.value = '';
+          if (nameEl) nameEl.value = '';
+          if (catEl) catEl.value = 'HTML Importado';
+          if (descEl) descEl.value = '';
+          if (codeEl) codeEl.value = '';
+          if (urlEl) urlEl.value = '';
+          if (fileLabel) fileLabel.textContent = 'Carrega automaticamente o código e sugere o título do programa.';
+          selectedIcon = 'html-code';
+          if (delBtn) delBtn.classList.add('hidden');
+        }
+
+        renderIconPicker();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeProgramModal() {
+        const modal = document.getElementById('programModal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      function bindAllEvents() {
+        document.getElementById('btnOpenMobileSidebar')?.addEventListener('click', openMobileSidebar);
+        document.getElementById('btnCloseMobileSidebar')?.addEventListener('click', closeMobileSidebar);
+        document.getElementById('sidebarBackdrop')?.addEventListener('click', closeMobileSidebar);
+
+        document.getElementById('btnCollapseSidebar')?.addEventListener('click', function () {
+          sidebarCollapsed = !sidebarCollapsed;
+          applySidebarCollapsedState();
+        });
+
+        const goDashboard = function () {
+          activeProgramId = null;
+          closeMobileSidebar();
+          renderUI();
+        };
+
+        document.getElementById('btnSidebarHome')?.addEventListener('click', goDashboard);
+        document.getElementById('btnSidebarDashboard')?.addEventListener('click', goDashboard);
+        document.getElementById('btnBackToHub')?.addEventListener('click', goDashboard);
+
+        // Importar HTML direto (barra superior, barra lateral e estado vazio)
+        const triggerQuickHtml = function () {
+          if (!requireEditor('importar arquivos HTML')) return;
+          closeMobileSidebar();
+          document.getElementById('quickImportHtmlInput')?.click();
+        };
+        document.getElementById('btnImportHtmlTop')?.addEventListener('click', triggerQuickHtml);
+        document.getElementById('btnSidebarImportHtml')?.addEventListener('click', triggerQuickHtml);
+        document.getElementById('btnEmptyImportHtml')?.addEventListener('click', triggerQuickHtml);
+
+        document.getElementById('quickImportHtmlInput')?.addEventListener('change', function (e) {
+          const f = e.target.files && e.target.files[0];
+          e.target.value = '';
+          if (!f) return;
+          if (!requireEditor('importar arquivos HTML')) return;
+          importHtmlFileDirectly(f);
+        });
+
+        // Abrir modal de anexar
+        const triggerAttachModal = function () {
+          if (!requireEditor('anexar programas')) return;
+          closeMobileSidebar();
+          openProgramModal(null);
+        };
+        document.getElementById('btnOpenAttachTop')?.addEventListener('click', triggerAttachModal);
+        document.getElementById('btnSidebarAttach')?.addEventListener('click', triggerAttachModal);
+
+        // Importar HTML dentro do modal
+        document.getElementById('modalHtmlFileInput')?.addEventListener('change', function (e) {
+          const f = e.target.files && e.target.files[0];
+          if (!f) return;
+          if (!requireEditor('importar arquivos HTML')) {
+            e.target.value = '';
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = function () {
+            if (!requireEditor('importar arquivos HTML')) return;
+            const htmlCode = String(reader.result || '');
+            const codeEl = document.getElementById('progHtmlCodeInput');
+            const nameEl = document.getElementById('progNameInput');
+            const descEl = document.getElementById('progDescInput');
+            const labelEl = document.getElementById('modalHtmlFileLabel');
+
+            if (codeEl) codeEl.value = htmlCode;
+            if (nameEl && !nameEl.value.trim()) {
+              nameEl.value = extractHtmlTitle(htmlCode, f.name);
+            }
+            if (descEl && !descEl.value.trim()) {
+              descEl.value = 'Importado de ' + f.name;
+            }
+            if (labelEl) labelEl.textContent = 'Arquivo carregado: ' + f.name;
+            showToast('Arquivo HTML carregado no formulário!', 'success');
+          };
+          reader.readAsText(f);
+        });
+
+        document.getElementById('iconPickerGrid')?.addEventListener('click', function (e) {
+          if (!requireEditor('editar programas')) return;
+          const btn = e.target.closest('[data-pick-icon]');
+          if (!btn) return;
+          selectedIcon = btn.getAttribute('data-pick-icon') || 'html-code';
+          renderIconPicker();
+        });
+
+        document.getElementById('btnCloseProgramModal')?.addEventListener('click', closeProgramModal);
+        document.getElementById('btnCancelProgramModal')?.addEventListener('click', closeProgramModal);
+        document.getElementById('programModal')?.addEventListener('click', function (e) {
+          if (e.target.id === 'programModal') closeProgramModal();
+        });
+
+        document.getElementById('btnDeleteFromModal')?.addEventListener('click', function () {
+          if (!requireEditor('remover programas')) return;
+          const id = document.getElementById('editingProgramId')?.value;
+          if (id) removeProgram(id);
+        });
+
+        document.getElementById('programForm')?.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const editId = (document.getElementById('editingProgramId')?.value || '').trim();
+          if (!requireEditor(editId ? 'editar programas' : 'anexar programas')) return;
+          const name = (document.getElementById('progNameInput')?.value || '').trim();
+          const category = (document.getElementById('progCategoryInput')?.value || '').trim() || 'Geral';
+          const description = (document.getElementById('progDescInput')?.value || '').trim() || 'Programa anexado ao R-Hub.';
+          const htmlContent = document.getElementById('progHtmlCodeInput')?.value || '';
+          const url = (document.getElementById('progUrlInput')?.value || '').trim();
+
+          if (!name) return;
+
+          if (editId) {
+            programs = programs.map(function (p) {
+              if (p.id !== editId) return p;
+              const nextType = htmlContent.trim() ? 'html-app' : 'url-app';
+              return Object.assign({}, p, {
+                name: name,
+                category: category,
+                description: description,
+                icon: selectedIcon,
+                type: nextType,
+                htmlContent: htmlContent,
+                url: url,
+              });
+            });
+            showToast('Programa atualizado!', 'success');
+          } else {
+            const newType = htmlContent.trim() ? 'html-app' : 'url-app';
+            programs.unshift({
+              id: 'prog-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              name: name,
+              category: category,
+              description: description,
+              icon: selectedIcon,
+              type: newType,
+              htmlContent: htmlContent,
+              url: url,
+            });
+            showToast('Programa "' + name + '" adicionado!', 'success');
+          }
+
+          saveProgramsState();
+          closeProgramModal();
+          renderUI();
+        });
+
+        // Cliques nos cards e na sidebar
+        document.getElementById('programsCardsGrid')?.addEventListener('click', function (e) {
+          const openBtn = e.target.closest('[data-open-id]');
+          if (openBtn) {
+            activeProgramId = openBtn.getAttribute('data-open-id');
+            renderUI();
+            return;
+          }
+          const editBtn = e.target.closest('[data-edit-id]');
+          if (editBtn) {
+            if (!requireEditor('editar programas')) return;
+            const id = editBtn.getAttribute('data-edit-id');
+            const prog = programs.find(function (p) { return p.id === id; });
+            if (prog) openProgramModal(prog);
+            return;
+          }
+          const delBtn = e.target.closest('[data-delete-id]');
+          if (delBtn) {
+            if (!requireEditor('remover programas')) return;
+            const id = delBtn.getAttribute('data-delete-id');
+            if (id) removeProgram(id);
+          }
+        });
+
+        document.getElementById('sidebarProgramsList')?.addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-sidebar-open]');
+          if (!btn) return;
+          activeProgramId = btn.getAttribute('data-sidebar-open');
+          closeMobileSidebar();
+          renderUI();
+        });
+
+        document.getElementById('sidebarCategoriesList')?.addEventListener('click', function (e) {
+          const btn = e.target.closest('[data-sidebar-cat]');
+          if (!btn) return;
+          activeProgramId = null;
+          activeCategoryFilter = btn.getAttribute('data-sidebar-cat') || '';
+          closeMobileSidebar();
+          renderUI();
+        });
+
+        document.getElementById('btnWorkspaceEdit')?.addEventListener('click', function () {
+          if (!requireEditor('editar programas')) return;
+          if (!activeProgramId) return;
+          const prog = programs.find(function (p) { return p.id === activeProgramId; });
+          if (prog) openProgramModal(prog);
+        });
+
+        document.getElementById('btnWorkspaceDelete')?.addEventListener('click', function () {
+          if (!requireEditor('remover programas')) return;
+          if (activeProgramId) removeProgram(activeProgramId);
+        });
+
+        // Busca e filtros do painel
+        document.getElementById('searchProgramsInput')?.addEventListener('input', function (e) {
+          searchTerm = e.target.value || '';
+          renderCardsGrid();
+        });
+
+        document.getElementById('categoryFilterSelect')?.addEventListener('change', function (e) {
+          activeCategoryFilter = e.target.value || '';
+          renderUI();
+        });
+
+        document.getElementById('btnEmptyClearFilter')?.addEventListener('click', function () {
+          activeCategoryFilter = '';
+          searchTerm = '';
+          const sInp = document.getElementById('searchProgramsInput');
+          if (sInp) sInp.value = '';
+          renderUI();
+        });
+
+        // Exportar / Importar JSON / Restaurar Padrão
+        document.getElementById('btnExportJson')?.addEventListener('click', exportBackupJson);
+        document.getElementById('btnSidebarExportJson')?.addEventListener('click', exportBackupJson);
+
+        const triggerImportJson = function () {
+          if (!requireEditor('importar backup')) return;
+          document.getElementById('importJsonInput')?.click();
+        };
+        document.getElementById('btnImportJson')?.addEventListener('click', triggerImportJson);
+        document.getElementById('btnSidebarImportJson')?.addEventListener('click', triggerImportJson);
+
+        document.getElementById('importJsonInput')?.addEventListener('change', function (e) {
+          const f = e.target.files && e.target.files[0];
+          e.target.value = '';
+          if (!f) return;
+          if (!requireEditor('importar backup')) return;
+          importBackupJson(f);
+        });
+
+        document.getElementById('btnRestoreDefaults')?.addEventListener('click', restoreDefaults);
+        document.getElementById('btnSidebarRestore')?.addEventListener('click', restoreDefaults);
+        document.getElementById('btnEmptyRestore')?.addEventListener('click', restoreDefaults);
+
+        // Confirmação
+        document.getElementById('btnConfirmCancel')?.addEventListener('click', closeConfirm);
+        document.getElementById('btnConfirmOk')?.addEventListener('click', function () {
+          const cb = confirmActionCallback;
+          closeConfirm();
+          if (typeof cb === 'function') cb();
+        });
+        document.getElementById('confirmModal')?.addEventListener('click', function (e) {
+          if (e.target.id === 'confirmModal') closeConfirm();
+        });
+
+        // Eventos do modal de acesso (Usuário x Editor)
+        const openAccessModal = function () {
+          const modal = document.getElementById('accessModal');
+          const passInput = document.getElementById('editorPasscodeInput');
+          const fb = document.getElementById('accessModalFeedback');
+          if (passInput) passInput.value = '';
+          if (fb) {
+            fb.textContent = '';
+            fb.classList.add('hidden');
+          }
+          if (modal) {
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+          }
+        };
+
+        const closeAccessModal = function () {
+          const modal = document.getElementById('accessModal');
+          if (modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          }
+        };
+
+        document.getElementById('btnOpenAccessModal')?.addEventListener('click', openAccessModal);
+        document.getElementById('btnCloseAccessModal')?.addEventListener('click', closeAccessModal);
+        document.getElementById('accessModal')?.addEventListener('click', function (e) {
+          if (e.target.id === 'accessModal') closeAccessModal();
+        });
+
+        document.getElementById('btnSelectUserMode')?.addEventListener('click', function () {
+          accessState.role = 'user';
+          saveAccessState();
+          closeAccessModal();
+          renderUI();
+          showToast('Modo Usuário ativado (somente leitura e execução).');
+        });
+
+        const attemptEnterEditor = function () {
+          const typed = document.getElementById('editorPasscodeInput')?.value ?? '';
+          const requiredPass = accessState.editorPasscode || '';
+          const fb = document.getElementById('accessModalFeedback');
+          if (requiredPass !== '' && typed !== requiredPass) {
+            if (fb) {
+              fb.textContent = 'Senha do Modo Editor incorreta.';
+              fb.classList.remove('hidden');
+            }
+            showToast('Senha do Modo Editor incorreta.', 'error');
+            return;
+          }
+          accessState.role = 'editor';
+          saveAccessState();
+          closeAccessModal();
+          renderUI();
+          showToast('Modo Editor ativado!', 'success');
+        };
+
+        document.getElementById('btnSelectEditorMode')?.addEventListener('click', function () {
+          const requiredPass = accessState.editorPasscode || '';
+          const typed = document.getElementById('editorPasscodeInput')?.value ?? '';
+          const fb = document.getElementById('accessModalFeedback');
+          if (requiredPass !== '' && !typed) {
+            if (fb) {
+              fb.textContent = 'Digite a senha do Modo Editor para entrar.';
+              fb.classList.remove('hidden');
+            }
+            document.getElementById('editorPasscodeInput')?.focus();
+            return;
+          }
+          attemptEnterEditor();
+        });
+
+        document.getElementById('btnConfirmEditorMode')?.addEventListener('click', attemptEnterEditor);
+
+
+      }
+
+      function initRHub() {
+        // Inicialização protegida contra falhas
+        try {
+          loadAccessState();
+          loadAllState();
+          bindAllEvents();
+          renderUI();
+        } catch (err) {
+          console.error('Erro ao inicializar R-Hub:', err);
+          programs = getDefaultPrograms();
+          renderUI();
+        }
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initRHub);
+      } else {
+        initRHub();
+      }
+    })();
+  </script>
+</body>
+</html>
