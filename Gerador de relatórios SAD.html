@@ -1,0 +1,1834 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gerador de Relatórios SAD — Ocorrências e Premiação</title>
+
+  <!-- Fonte Inter para interface web e prévia -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS (XLSX) para leitura de .xlsx, .xls e .csv -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- ExcelJS para geração de .xlsx reais com estilos, fórmulas, mesclagens e bordas -->
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            sad: {
+              dark: '#234948',
+              primary: '#366B69',
+              header: '#408582',
+              light: '#EBF5F4',
+              accent: '#2B5957',
+            },
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f4f7f7;
+      color: #1e293b;
+    }
+
+    .dropzone-active {
+      border-color: #366b69 !important;
+      background-color: #ebf5f4 !important;
+      transform: scale(1.005);
+    }
+
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 9999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+  <!-- Cabeçalho Superior -->
+  <header class="bg-sad-primary text-white shadow-md border-b border-sad-dark/30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3.5">
+        <div class="bg-white/15 p-2.5 rounded-xl shrink-0">
+          <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">
+            Gerador de Relatórios SAD
+          </h1>
+          <p class="text-sm text-white/85 mt-0.5">
+            Processamento 100% local no navegador para gerar <span class="font-semibold">Ocorrências</span> e <span class="font-semibold">Premiação de Motoristas</span> (.xlsx)
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="inline-flex items-center gap-1.5 text-xs font-medium bg-white/15 px-3 py-1.5 rounded-full">
+          <span class="w-2 h-2 rounded-full bg-emerald-300"></span>
+          100% Client-Side
+        </span>
+        <span class="inline-flex items-center gap-1.5 text-xs font-semibold bg-white/20 text-white px-3 py-1.5 rounded-full border border-white/25">
+          Calibri 12 • Negrito na Exportação
+        </span>
+        <button
+          id="btn-load-sample"
+          type="button"
+          class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold bg-emerald-500/90 hover:bg-emerald-500 active:bg-emerald-600 text-white px-3.5 py-2 rounded-xl transition cursor-pointer shadow-sm"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          Carregar Exemplo (Nov/2026)
+        </button>
+        <button
+          id="btn-clear-all"
+          type="button"
+          class="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium bg-white/10 hover:bg-white/20 active:bg-white/25 text-white px-3.5 py-2 rounded-xl transition cursor-pointer"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          Limpar Tudo
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Caixa de Mensagens / Alertas -->
+  <div id="alert-container" class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 mt-4 empty:mt-0"></div>
+
+  <!-- Conteúdo Principal -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Etapa 1: Upload das Planilhas Brutas -->
+    <section aria-labelledby="sec-upload-title" class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5">
+        <div>
+          <h2 id="sec-upload-title" class="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-sad-primary text-white text-xs font-bold">1</span>
+            Importar Planilhas Brutas do Sistema SAD
+          </h2>
+          <p class="text-sm text-slate-500 mt-0.5">
+            Arraste e solte ou clique para selecionar os arquivos <code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded">.xlsx</code>, <code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded">.xls</code> ou <code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded">.csv</code>.
+          </p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <!-- Dropzone 1: Ocorrências -->
+        <div
+          id="dropzone-ocorrencias"
+          tabindex="0"
+          role="button"
+          aria-label="Selecionar planilha bruta de ocorrências"
+          class="group border-2 border-dashed border-slate-300 hover:border-sad-header rounded-2xl p-5 transition cursor-pointer bg-slate-50/60 flex flex-col justify-between min-h-[185px]"
+        >
+          <input id="input-ocorrencias" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          <div class="flex items-start gap-3.5">
+            <div class="p-3 rounded-xl bg-sad-light text-sad-primary group-hover:bg-sad-header group-hover:text-white transition shrink-0">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-semibold text-slate-800 text-base">Planilha Bruta de Ocorrências</h3>
+                <span id="badge-ocorrencias" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 shrink-0">
+                  Pendente
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                Ex.: <span class="font-medium text-slate-600">Relatório_2026-11-01...xlsx</span> (cabeçalhos como <em>Data da Ocorrência</em>, <em>Linha</em>, <em>Matrícula Motorista</em>, <em>Motorista</em>, <em>Ocorrência</em>, <em>Categoria</em>, <em>Status</em>).
+              </p>
+            </div>
+          </div>
+
+          <div id="info-ocorrencias" class="mt-4 pt-3 border-t border-slate-200/80 text-xs text-slate-600 flex items-center justify-between gap-2">
+            <span>Nenhum arquivo carregado</span>
+            <span class="text-sad-primary font-semibold group-hover:underline">Escolher arquivo</span>
+          </div>
+        </div>
+
+        <!-- Dropzone 2: Premiação -->
+        <div
+          id="dropzone-premiacao"
+          tabindex="0"
+          role="button"
+          aria-label="Selecionar planilha bruta de premiação de motoristas"
+          class="group border-2 border-dashed border-slate-300 hover:border-sad-header rounded-2xl p-5 transition cursor-pointer bg-slate-50/60 flex flex-col justify-between min-h-[185px]"
+        >
+          <input id="input-premiacao" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          <div class="flex items-start gap-3.5">
+            <div class="p-3 rounded-xl bg-sad-light text-sad-primary group-hover:bg-sad-header group-hover:text-white transition shrink-0">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+              </svg>
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-semibold text-slate-800 text-base">Planilha Bruta de Premiação</h3>
+                <span id="badge-premiacao" class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 shrink-0">
+                  Pendente
+                </span>
+              </div>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                Ex.: <span class="font-medium text-slate-600">Relatorio_Premiação_Motoristas...xlsx</span> (cabeçalhos como <em>Matrícula Motorista</em>, <em>Motorista</em>, <em>Pontos</em>, <em>Bônus</em>, <em>Ocorrências</em>, <em>Ocorrência mais grave</em>).
+              </p>
+            </div>
+          </div>
+
+          <div id="info-premiacao" class="mt-4 pt-3 border-t border-slate-200/80 text-xs text-slate-600 flex items-center justify-between gap-2">
+            <span>Nenhum arquivo carregado</span>
+            <span class="text-sad-primary font-semibold group-hover:underline">Escolher arquivo</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Etapa 2: Configurações do Período, Total e Ações de Geração -->
+    <section aria-labelledby="sec-config-title" class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6">
+      <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
+          <!-- Campo Período -->
+          <div>
+            <label for="input-periodo" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              Período do Relatório
+            </label>
+            <input
+              id="input-periodo"
+              type="text"
+              value="01/11/2026 até 30/11/2026"
+              placeholder="Ex.: 01/11/2026 até 30/11/2026"
+              class="w-full rounded-xl border border-slate-300 focus:border-sad-header focus:ring-2 focus:ring-sad-header/20 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition"
+            />
+            <p class="text-xs text-slate-500 mt-1">
+              Detectado automaticamente do arquivo; editável antes de gerar.
+            </p>
+          </div>
+
+          <!-- Campo Rótulo do Total -->
+          <div>
+            <label for="input-rotulo-total" class="block text-sm font-semibold text-slate-700 mb-1.5">
+              Rótulo do Total na Premiação
+            </label>
+            <input
+              id="input-rotulo-total"
+              type="text"
+              value="Premiação total mensal:"
+              placeholder="Ex.: Premiação total mensal: ou Premiação total bimestral:"
+              class="w-full rounded-xl border border-slate-300 focus:border-sad-header focus:ring-2 focus:ring-sad-header/20 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition"
+            />
+            <p class="text-xs text-slate-500 mt-1">
+              Aparece mesclado em D:E na linha de total da planilha de premiação.
+            </p>
+          </div>
+        </div>
+
+        <!-- Botões Principais -->
+        <div class="flex flex-wrap items-center gap-3 shrink-0">
+          <button
+            id="btn-processar"
+            type="button"
+            class="inline-flex items-center justify-center gap-2 bg-sad-primary hover:bg-sad-dark active:scale-[0.99] text-white font-semibold text-sm px-5 py-3 rounded-xl shadow-sm transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Atualizar Prévia
+          </button>
+
+          <button
+            id="btn-dl-ocorrencias"
+            type="button"
+            disabled
+            class="inline-flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-sm px-4 py-3 rounded-xl shadow-sm transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Baixar Ocorrências (.xlsx)
+          </button>
+
+          <button
+            id="btn-dl-premiacao"
+            type="button"
+            disabled
+            class="inline-flex items-center justify-center gap-2 bg-sad-header hover:bg-sad-accent disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-sm px-4 py-3 rounded-xl shadow-sm transition cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Baixar Premiação (.xlsx)
+          </button>
+        </div>
+      </div>
+
+      <!-- Cartões de Métricas Rápidas -->
+      <div id="kpi-bar" class="grid grid-cols-2 sm:grid-cols-4 gap-3.5 mt-6 pt-5 border-t border-slate-100">
+        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/70">
+          <p class="text-xs font-medium text-slate-500">Total de Ocorrências</p>
+          <p id="kpi-total-ocorrencias" class="text-xl font-bold text-slate-800 mt-1">—</p>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/70">
+          <p class="text-xs font-medium text-slate-500">Linhas com Registro</p>
+          <p id="kpi-total-linhas" class="text-xl font-bold text-slate-800 mt-1">—</p>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/70">
+          <p class="text-xs font-medium text-slate-500">Motoristas Elegíveis (&gt; 0 pts)</p>
+          <p id="kpi-total-elegiveis" class="text-xl font-bold text-sad-primary mt-1">—</p>
+        </div>
+        <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200/70">
+          <p class="text-xs font-medium text-slate-500">Valor Total da Premiação</p>
+          <p id="kpi-valor-total" class="text-xl font-bold text-emerald-700 mt-1">—</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Etapa 3: Prévia ao Vivo das Tabelas Processadas -->
+    <section aria-labelledby="sec-preview-title" class="bg-white rounded-2xl shadow-sm border border-slate-200/90 p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+        <div>
+          <h2 id="sec-preview-title" class="text-lg font-bold text-slate-800 flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-sad-primary text-white text-xs font-bold">2</span>
+            Prévia ao Vivo dos Relatórios Finais
+          </h2>
+          <p class="text-sm text-slate-500 mt-0.5">
+            Confira os dados processados antes de baixar os arquivos <code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded">.xlsx</code>.
+          </p>
+          <p class="text-xs font-semibold text-sad-primary mt-1">
+            Exportação (.xlsx): título principal em Calibri 16 negrito; cabeçalhos, dados, resumos, totais e assinaturas em Calibri 12 negrito (formatos numéricos limpos: <code class="bg-sad-light px-1 rounded">0</code> e <code class="bg-sad-light px-1 rounded">"R$" #,##0.00</code>, sem vírgula sobrando).
+          </p>
+        </div>
+
+        <!-- Abas de Prévia -->
+        <div class="inline-flex bg-slate-100 p-1 rounded-xl self-start">
+          <button
+            id="tab-ocorrencias"
+            type="button"
+            class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-sad-primary shadow-sm transition cursor-pointer"
+          >
+            1. Ocorrências + Resumo por Linha
+          </button>
+          <button
+            id="tab-premiacao"
+            type="button"
+            class="px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer"
+          >
+            2. Premiação de Elegíveis
+          </button>
+        </div>
+      </div>
+
+      <!-- Conteúdo da Aba: Ocorrências -->
+      <div id="panel-ocorrencias" class="space-y-6">
+        <div>
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider">
+              Aba "Ocorrências" (Colunas A–J)
+            </h3>
+            <span id="count-preview-ocorrencias" class="text-xs text-slate-500">0 registros</span>
+          </div>
+          <div class="table-scroll overflow-x-auto rounded-xl border border-slate-200">
+            <table class="min-w-full text-xs border-collapse">
+              <thead>
+                <tr class="bg-sad-header text-white">
+                  <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Data da Ocorrência</th>
+                  <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Matrícula</th>
+                  <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Motorista</th>
+                  <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Ocorrência</th>
+                  <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Categoria</th>
+                  <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Comentário de Fechamento</th>
+                  <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Data de Registro</th>
+                  <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Data de Fechamento</th>
+                  <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Fonte</th>
+                  <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Status</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-ocorrencias" class="divide-y divide-slate-100">
+                <tr>
+                  <td colspan="10" class="py-8 text-center text-slate-400">
+                    Importe a planilha bruta de ocorrências ou clique em "Carregar Exemplo (Nov/2026)".
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Tabelas Resumo por Linha (Planilha1) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div>
+            <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-2.5">
+              Aba "Planilha1" — Ordem Alfabética por Linha
+            </h3>
+            <div class="table-scroll overflow-x-auto rounded-xl border border-slate-200">
+              <table class="min-w-full text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th class="py-2.5 px-3 text-left font-bold">Rótulos de Linha</th>
+                    <th class="py-2.5 px-3 text-right font-bold">Contagem de Linha</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-linhas-alpha" class="divide-y divide-slate-100">
+                  <tr>
+                    <td colspan="2" class="py-6 text-center text-slate-400">Sem dados de linha</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-2.5">
+              Aba "Planilha1" — Ranking Decrescente por Quantidade
+            </h3>
+            <div class="table-scroll overflow-x-auto rounded-xl border border-slate-200">
+              <table class="min-w-full text-xs border-collapse">
+                <thead>
+                  <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th class="py-2.5 px-3 text-left font-bold">Linha</th>
+                    <th class="py-2.5 px-3 text-right font-bold">Quantidade</th>
+                  </tr>
+                </thead>
+                <tbody id="tbody-linhas-desc" class="divide-y divide-slate-100">
+                  <tr>
+                    <td colspan="2" class="py-6 text-center text-slate-400">Sem dados de linha</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Conteúdo da Aba: Premiação -->
+      <div id="panel-premiacao" class="hidden space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider">
+              Aba "Ocorrências" — Motoristas Elegíveis (Pontos &gt; 0)
+            </h3>
+            <p class="text-xs text-slate-500 mt-0.5">
+              Ordenados por Pontos (decrescente) e Motorista (ordem alfabética). Motoristas com 0 pontos são excluídos da lista de premiados.
+            </p>
+          </div>
+          <span id="count-preview-premiacao" class="text-xs text-slate-500">0 elegíveis</span>
+        </div>
+
+        <div class="table-scroll overflow-x-auto rounded-xl border border-slate-200">
+          <table class="min-w-full text-xs border-collapse">
+            <thead>
+              <tr class="bg-sad-header text-white">
+                <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Matrícula</th>
+                <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Motorista</th>
+                <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Ocorrências</th>
+                <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Ocorrências (Gravidade)</th>
+                <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Pontos</th>
+                <th class="py-2.5 px-3 text-center font-semibold whitespace-nowrap">Valores de premiação</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-premiacao" class="divide-y divide-slate-100">
+              <tr>
+                <td colspan="6" class="py-8 text-center text-slate-400">
+                  Importe a planilha bruta de premiação ou clique em "Carregar Exemplo (Nov/2026)".
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 py-4 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <span>Gerador de Relatórios SAD • Processamento local sem envio de dados a servidores externos</span>
+      <span>Compatível com .xlsx, .xls e .csv</span>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Estado central da aplicação
+     */
+    const state = {
+      ocorrenciasRawRows: null,
+      ocorrenciasFileName: '',
+      ocorrenciasDetectedPeriod: '',
+      premiacaoRawRows: null,
+      premiacaoFileName: '',
+      premiacaoDetectedPeriod: '',
+      processed: {
+        ocorrencias: [],
+        linhasAlpha: [],
+        linhasDesc: [],
+        totalOcorrencias: 0,
+        premiacao: [],
+        totalPremiacao: 0,
+      },
+      periodoCustomizado: false,
+    };
+
+    /**
+     * Dados de exemplo de Novembro/2026 para testes rápidos
+     */
+    const SAMPLE_NOV_2026 = {
+      periodo: '01/11/2026 até 30/11/2026',
+      ocorrenciasRows: [
+        ['Relatório de Ocorrências'],
+        ['Período: 01/11/2026 até 30/11/2026'],
+        [],
+        [
+          'Data da Ocorrência',
+          'Linha',
+          'Matrícula Motorista',
+          'Motorista',
+          'Ocorrência',
+          'Categoria',
+          'Comentário de Fechamento',
+          'Data de Registro',
+          'Data de Fechamento',
+          'Fonte Ocorrência',
+          'Status',
+        ],
+        [
+          '26/11/2026, 09:01',
+          '99 | Linha não identificada',
+          '99',
+          'Motorista Não identificado',
+          'DIRIGIR COM IMPRUDÊNCIA',
+          'Grave(-100)',
+          '-',
+          '26/11/2026, 09:05',
+          '-',
+          'Filmagem',
+          'Em Aberto',
+        ],
+        [
+          '20/11/2026, 10:33',
+          '99 | Linha não identificada',
+          '99',
+          'Motorista Não identificado',
+          'AVANÇAR SINAL DE TRÂNSITO',
+          'Grave(-100)',
+          '-',
+          '20/11/2026, 10:40',
+          '-',
+          'Filmagem',
+          'Em Aberto',
+        ],
+        [
+          '18/11/2026, 08:50',
+          '200 | RECIFE X GOIANA',
+          '1455',
+          'DEIVID FRANCELINO DA SILVA',
+          'AUSENTAR-SE DO SERVIÇO SEM AUTORIZAÇÃO',
+          'Grave(-100)',
+          'ADVERTIDO',
+          '18/11/2026, 09:15',
+          '18/11/2026, 14:20',
+          'Operação',
+          'Fechado',
+        ],
+      ],
+      premiacaoRows: [
+        ['Relatório de Premiação de Motoristas'],
+        ['Período: 01/11/2026 até 30/11/2026'],
+        [],
+        [],
+        [],
+        [
+          'Matrícula Motorista',
+          'Motorista',
+          'Ocorrências',
+          'Ocorrência mais grave',
+          'Pontos',
+          'Bônus',
+        ],
+        ['1001', 'CARLOS EDUARDO ALMEIDA', 0, '', 50, 250],
+        ['1002', 'MARCOS VINICIUS SOUZA', 0, '', 50, 250],
+        ['1003', 'RAFAEL HENRIQUE LIMA', 0, '', 50, 250],
+        ['1455', 'DEIVID FRANCELINO DA SILVA', 1, 'AUSENTAR-SE DO SERVIÇO SEM AUTORIZAÇÃO (Grave(-100))', 0, 0],
+        ['99', 'Motorista Não identificado', 2, 'DIRIGIR COM IMPRUDÊNCIA (Grave(-100))', 0, 0],
+      ],
+    };
+
+    /**
+     * Exibe mensagem não bloqueante no topo da página
+     */
+    function showAlert(message, type = 'info') {
+      const container = document.getElementById('alert-container');
+      const styles = {
+        success: 'bg-emerald-50 border-emerald-200 text-emerald-800',
+        error: 'bg-rose-50 border-rose-200 text-rose-800',
+        warning: 'bg-amber-50 border-amber-200 text-amber-800',
+        info: 'bg-sky-50 border-sky-200 text-sky-800',
+      };
+
+      const id = 'alert-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      const div = document.createElement('div');
+      div.id = id;
+      div.className = `border rounded-xl px-4 py-3 text-sm font-medium flex items-start justify-between gap-3 shadow-sm mb-2.5 ${styles[type] || styles.info}`;
+      div.innerHTML = `
+        <span>${escapeHtml(message)}</span>
+        <button type="button" aria-label="Fechar aviso" class="text-current opacity-70 hover:opacity-100 font-bold leading-none px-1 cursor-pointer">
+          &times;
+        </button>
+      `;
+
+      div.querySelector('button').addEventListener('click', () => div.remove());
+      container.appendChild(div);
+
+      if (type !== 'error') {
+        setTimeout(() => {
+          const el = document.getElementById(id);
+          if (el) el.remove();
+        }, 6000);
+      }
+    }
+
+    /**
+     * Escapa caracteres HTML para evitar XSS na prévia
+     */
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /**
+     * Normaliza texto para comparação flexível de cabeçalhos e chaves
+     */
+    function normalizeHeader(str) {
+      return String(str ?? '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+    }
+
+    /**
+     * Formata número como moeda BRL: R$ 1.234,56
+     */
+    function formatBRL(num) {
+      const val = Number(num) || 0;
+      return val.toLocaleString('pt-BR', {
+        style: 'currency',
+        currency: 'BRL',
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      });
+    }
+
+    /**
+     * Formata contagem ou pontuação inteira sem vírgula sobrando
+     */
+    function formatCleanInteger(val) {
+      const n = Number(val);
+      if (!Number.isFinite(n)) return 0;
+      return Math.round(n);
+    }
+
+    /**
+     * Converte valores numéricos brutos (incluindo "R$ 250,00" ou "1.250,50") para Number
+     */
+    function parseNumberBR(val) {
+      if (typeof val === 'number') {
+        return Number.isFinite(val) ? val : 0;
+      }
+      if (val === null || val === undefined || val === '') return 0;
+
+      let str = String(val).trim();
+      str = str.replace(/R\$/gi, '').replace(/\s+/g, '');
+
+      if (str.includes(',') && str.includes('.')) {
+        str = str.replace(/\./g, '').replace(',', '.');
+      } else if (str.includes(',')) {
+        str = str.replace(',', '.');
+      }
+
+      const parsed = Number(str);
+      return Number.isFinite(parsed) ? parsed : 0;
+    }
+
+    /**
+     * Formata célula de data/hora ou texto sem perder precisão
+     */
+    function cleanCellText(val, fallback = '') {
+      if (val === null || val === undefined) return fallback;
+      if (val instanceof Date && !Number.isNaN(val.getTime())) {
+        const dd = String(val.getDate()).padStart(2, '0');
+        const mm = String(val.getMonth() + 1).padStart(2, '0');
+        const yyyy = val.getFullYear();
+        const hh = String(val.getHours()).padStart(2, '0');
+        const min = String(val.getMinutes()).padStart(2, '0');
+        return hh === '00' && min === '00' ? `${dd}/${mm}/${yyyy}` : `${dd}/${mm}/${yyyy}, ${hh}:${min}`;
+      }
+      const txt = String(val).trim();
+      return txt === '' ? fallback : txt;
+    }
+
+    /**
+     * Extrai período de linhas iniciais da planilha bruta caso exista "Período: ..."
+     */
+    function extractPeriodFromRows(rows) {
+      if (!Array.isArray(rows)) return '';
+      for (let i = 0; i < Math.min(rows.length, 10); i++) {
+        const row = rows[i] || [];
+        for (let j = 0; j < row.length; j++) {
+          const cell = String(row[j] ?? '').trim();
+          const match = cell.match(/per[ií]odo\s*:\s*(.+)/i);
+          if (match && match[1]) {
+            return match[1].trim();
+          }
+        }
+      }
+      return '';
+    }
+
+    /**
+     * Lê um arquivo .xlsx, .xls ou .csv usando SheetJS e retorna matriz de linhas
+     */
+    async function readSpreadsheetRows(file) {
+      const buffer = await file.arrayBuffer();
+      const workbook = XLSX.read(buffer, {
+        type: 'array',
+        cellDates: true,
+        raw: false,
+      });
+
+      if (!workbook.SheetNames || workbook.SheetNames.length === 0) {
+        throw new Error(`O arquivo "${file.name}" não contém planilhas.`);
+      }
+
+      const firstSheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[firstSheetName];
+      const rows = XLSX.utils.sheet_to_json(worksheet, {
+        header: 1,
+        defval: '',
+        blankrows: true,
+      });
+
+      return rows;
+    }
+
+    /**
+     * Localiza dinamicamente a linha de cabeçalho com base em palavras-chave esperadas
+     */
+    function findHeaderRowIndex(rows, requiredKeywords) {
+      let bestIndex = -1;
+      let bestScore = 0;
+
+      for (let i = 0; i < Math.min(rows.length, 25); i++) {
+        const row = rows[i] || [];
+        const normCells = row.map((c) => normalizeHeader(c)).filter(Boolean);
+        if (normCells.length < 2) continue;
+
+        let score = 0;
+        for (const kw of requiredKeywords) {
+          const normKw = normalizeHeader(kw);
+          const matched = normCells.some((cell) => cell === normKw || cell.includes(normKw));
+          if (matched) score++;
+        }
+
+        if (score > bestScore) {
+          bestScore = score;
+          bestIndex = i;
+        }
+      }
+
+      return bestScore >= 2 ? bestIndex : -1;
+    }
+
+    /**
+     * Mapeia índices de colunas de forma flexível
+     */
+    function buildColumnMap(headerRow) {
+      const map = {};
+      (headerRow || []).forEach((colName, idx) => {
+        const norm = normalizeHeader(colName);
+        if (norm && !(norm in map)) {
+          map[norm] = idx;
+        }
+      });
+      return map;
+    }
+
+    function getColValue(row, colMap, candidates, fallback = '') {
+      for (const cand of candidates) {
+        const normCand = normalizeHeader(cand);
+        if (normCand in colMap) {
+          const val = row[colMap[normCand]];
+          const cleaned = cleanCellText(val, '');
+          if (cleaned !== '') return cleaned;
+        }
+      }
+      for (const cand of candidates) {
+        const normCand = normalizeHeader(cand);
+        for (const [key, idx] of Object.entries(colMap)) {
+          if (key.includes(normCand)) {
+            const val = row[idx];
+            const cleaned = cleanCellText(val, '');
+            if (cleaned !== '') return cleaned;
+          }
+        }
+      }
+      return fallback;
+    }
+
+    /**
+     * Processa a planilha bruta de Ocorrências
+     */
+    function processOcorrenciasData(rows) {
+      if (!rows || rows.length === 0) {
+        return { ocorrencias: [], linhasAlpha: [], linhasDesc: [], total: 0 };
+      }
+
+      const headerIdx = findHeaderRowIndex(rows, [
+        'data da ocorrencia',
+        'linha',
+        'matricula motorista',
+        'motorista',
+        'ocorrencia',
+        'categoria',
+        'status',
+      ]);
+
+      const startIdx = headerIdx >= 0 ? headerIdx : 3;
+      const colMap = headerIdx >= 0 ? buildColumnMap(rows[headerIdx]) : {};
+
+      const records = [];
+      const lineCounts = new Map();
+
+      for (let i = startIdx + 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (!Array.isArray(row)) continue;
+
+        const hasAnyContent = row.some((cell) => cleanCellText(cell, '') !== '');
+        if (!hasAnyContent) continue;
+
+        const dataOcorrencia = getColValue(row, colMap, ['data da ocorrencia', 'data ocorrencia'], '');
+        const linha = getColValue(row, colMap, ['linha'], '99 | Linha não identificada');
+        const matricula = getColValue(row, colMap, ['matricula motorista', 'matricula'], '');
+        const motorista = getColValue(row, colMap, ['motorista'], '');
+        const ocorrencia = getColValue(row, colMap, ['ocorrencia'], '');
+        const categoria = getColValue(row, colMap, ['categoria'], '');
+        const comentarioFechamento = getColValue(row, colMap, ['comentario de fechamento', 'comentario fechamento'], '-');
+        const dataRegistro = getColValue(row, colMap, ['data de registro', 'data registro'], '');
+        const dataFechamento = getColValue(row, colMap, ['data de fechamento', 'data fechamento'], '');
+        const fonte = getColValue(row, colMap, ['fonte ocorrencia', 'fonte'], '');
+        const status = getColValue(row, colMap, ['status'], '');
+
+        if (!ocorrencia && !motorista && !dataOcorrencia) continue;
+
+        records.push({
+          dataOcorrencia,
+          matricula,
+          motorista,
+          ocorrencia,
+          categoria,
+          comentarioFechamento: comentarioFechamento === '' ? '-' : comentarioFechamento,
+          dataRegistro,
+          dataFechamento,
+          fonte,
+          status,
+          linha,
+        });
+
+        const linhaKey = linha || '99 | Linha não identificada';
+        lineCounts.set(linhaKey, (lineCounts.get(linhaKey) || 0) + 1);
+      }
+
+      const linhasAlpha = Array.from(lineCounts.entries())
+        .map(([linha, count]) => ({ linha, count: formatCleanInteger(count) }))
+        .sort((a, b) => a.linha.localeCompare(b.linha, 'pt-BR', { sensitivity: 'base' }));
+
+      const linhasDesc = Array.from(lineCounts.entries())
+        .map(([linha, count]) => ({ linha, count: formatCleanInteger(count) }))
+        .sort((a, b) => {
+          if (b.count !== a.count) return b.count - a.count;
+          return a.linha.localeCompare(b.linha, 'pt-BR', { sensitivity: 'base' });
+        });
+
+      return {
+        ocorrencias: records,
+        linhasAlpha,
+        linhasDesc,
+        total: formatCleanInteger(records.length),
+      };
+    }
+
+    /**
+     * Processa a planilha bruta de Premiação de Motoristas
+     */
+    function processPremiacaoData(rows) {
+      if (!rows || rows.length === 0) {
+        return { elegiveis: [], totalValor: 0 };
+      }
+
+      const headerIdx = findHeaderRowIndex(rows, [
+        'matricula motorista',
+        'motorista',
+        'pontos',
+        'bonus',
+        'ocorrencias',
+      ]);
+
+      const startIdx = headerIdx >= 0 ? headerIdx : 5;
+      const colMap = headerIdx >= 0 ? buildColumnMap(rows[headerIdx]) : {};
+
+      const elegiveis = [];
+      let totalValor = 0;
+
+      for (let i = startIdx + 1; i < rows.length; i++) {
+        const row = rows[i];
+        if (!Array.isArray(row)) continue;
+
+        const hasAnyContent = row.some((cell) => cleanCellText(cell, '') !== '');
+        if (!hasAnyContent) continue;
+
+        const matricula = getColValue(row, colMap, ['matricula motorista', 'matricula'], '');
+        const motorista = getColValue(row, colMap, ['motorista'], '');
+        const pontosRaw = getColValue(row, colMap, ['pontos'], '0');
+        const bonusRaw = getColValue(row, colMap, ['bonus', 'bônus', 'valores de premiacao', 'valor'], '0');
+        const ocorrenciasQtdRaw = getColValue(row, colMap, ['ocorrencias', 'ocorrências'], '0');
+        const ocorrenciaMaisGrave = getColValue(row, colMap, ['ocorrencia mais grave', 'ocorrência mais grave'], '');
+
+        if (!motorista && !matricula) continue;
+        if (normalizeHeader(motorista).startsWith('total')) continue;
+
+        const pontos = parseNumberBR(pontosRaw);
+        const bonus = parseNumberBR(bonusRaw);
+        const qtdOcorrencias = formatCleanInteger(Math.max(0, parseNumberBR(ocorrenciasQtdRaw)));
+
+        if (pontos > 0 && bonus > 0) {
+          const gravidadeCol = qtdOcorrencias > 0 ? (ocorrenciaMaisGrave || '-') : '-';
+          const pontosLimpos = formatCleanInteger(pontos);
+          const valorArredondado = Math.round(bonus * 100) / 100;
+
+          elegiveis.push({
+            matricula,
+            motorista,
+            qtdOcorrencias,
+            gravidade: gravidadeCol,
+            pontos: pontosLimpos,
+            valor: valorArredondado,
+          });
+
+          totalValor = Math.round((totalValor + valorArredondado) * 100) / 100;
+        }
+      }
+
+      elegiveis.sort((a, b) => {
+        if (b.pontos !== a.pontos) return b.pontos - a.pontos;
+        return a.motorista.localeCompare(b.motorista, 'pt-BR', { sensitivity: 'base' });
+      });
+
+      return {
+        elegiveis,
+        totalValor,
+      };
+    }
+
+    /**
+     * Executa o processamento completo e atualiza KPIs, prévia e botões de download
+     */
+    function runProcessing() {
+      const periodoInput = document.getElementById('input-periodo');
+      const periodo = periodoInput.value.trim() || '01/11/2026 até 30/11/2026';
+      periodoInput.value = periodo;
+
+      const occResult = state.ocorrenciasRawRows
+        ? processOcorrenciasData(state.ocorrenciasRawRows)
+        : { ocorrencias: [], linhasAlpha: [], linhasDesc: [], total: 0 };
+
+      const premResult = state.premiacaoRawRows
+        ? processPremiacaoData(state.premiacaoRawRows)
+        : { elegiveis: [], totalValor: 0 };
+
+      state.processed = {
+        ocorrencias: occResult.ocorrencias,
+        linhasAlpha: occResult.linhasAlpha,
+        linhasDesc: occResult.linhasDesc,
+        totalOcorrencias: occResult.total,
+        premiacao: premResult.elegiveis,
+        totalPremiacao: premResult.totalValor,
+      };
+
+      updateUI(occResult, premResult);
+    }
+
+    /**
+     * Atualiza KPIs, tabelas de prévia e habilitação dos botões de download
+     */
+    function updateUI(occResult, premResult) {
+      document.getElementById('kpi-total-ocorrencias').textContent = state.ocorrenciasRawRows
+        ? String(occResult.total)
+        : '—';
+      document.getElementById('kpi-total-linhas').textContent = state.ocorrenciasRawRows
+        ? String(occResult.linhasAlpha.length)
+        : '—';
+      document.getElementById('kpi-total-elegiveis').textContent = state.premiacaoRawRows
+        ? String(premResult.elegiveis.length)
+        : '—';
+      document.getElementById('kpi-valor-total').textContent = state.premiacaoRawRows
+        ? formatBRL(premResult.totalValor)
+        : '—';
+
+      document.getElementById('btn-dl-ocorrencias').disabled = !state.ocorrenciasRawRows;
+      document.getElementById('btn-dl-premiacao').disabled = !state.premiacaoRawRows;
+
+      // Renderiza prévia de Ocorrências
+      const tbodyOcc = document.getElementById('tbody-ocorrencias');
+      document.getElementById('count-preview-ocorrencias').textContent = `${occResult.ocorrencias.length} registros`;
+
+      if (!state.ocorrenciasRawRows) {
+        tbodyOcc.innerHTML = `
+          <tr>
+            <td colspan="10" class="py-8 text-center text-slate-400">
+              Importe a planilha bruta de ocorrências ou clique em "Carregar Exemplo (Nov/2026)".
+            </td>
+          </tr>
+        `;
+      } else if (occResult.ocorrencias.length === 0) {
+        tbodyOcc.innerHTML = `
+          <tr>
+            <td colspan="10" class="py-8 text-center text-slate-500">
+              Nenhuma ocorrência encontrada na planilha importada.
+            </td>
+          </tr>
+        `;
+      } else {
+        tbodyOcc.innerHTML = occResult.ocorrencias
+          .map((item, idx) => {
+            const rowBg = idx % 2 === 0 ? 'bg-[#F7FAFC]' : 'bg-white';
+            return `
+              <tr class="${rowBg} hover:bg-sad-light/60 transition">
+                <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(item.dataOcorrencia)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap font-medium">${escapeHtml(item.matricula)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(item.motorista)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(item.ocorrencia)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(item.categoria)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(item.comentarioFechamento)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(item.dataRegistro)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(item.dataFechamento)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(item.fonte)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(item.status)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+      }
+
+      // Renderiza resumo por linha (ordem alfabética)
+      const tbodyAlpha = document.getElementById('tbody-linhas-alpha');
+      if (!state.ocorrenciasRawRows || occResult.linhasAlpha.length === 0) {
+        tbodyAlpha.innerHTML = `
+          <tr>
+            <td colspan="2" class="py-6 text-center text-slate-400">Sem dados de linha</td>
+          </tr>
+        `;
+      } else {
+        const rowsHtml = occResult.linhasAlpha
+          .map(
+            (l) => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2 px-3 text-slate-700 font-medium">${escapeHtml(l.linha)}</td>
+              <td class="py-2 px-3 text-right font-semibold text-slate-800">${l.count}</td>
+            </tr>
+          `
+          )
+          .join('');
+
+        tbodyAlpha.innerHTML =
+          rowsHtml +
+          `
+          <tr class="bg-slate-100 font-bold text-slate-900 border-t border-slate-300">
+            <td class="py-2.5 px-3">Total Geral</td>
+            <td class="py-2.5 px-3 text-right">${occResult.total}</td>
+          </tr>
+        `;
+      }
+
+      // Renderiza resumo por linha (ranking decrescente)
+      const tbodyDesc = document.getElementById('tbody-linhas-desc');
+      if (!state.ocorrenciasRawRows || occResult.linhasDesc.length === 0) {
+        tbodyDesc.innerHTML = `
+          <tr>
+            <td colspan="2" class="py-6 text-center text-slate-400">Sem dados de linha</td>
+          </tr>
+        `;
+      } else {
+        tbodyDesc.innerHTML = occResult.linhasDesc
+          .map(
+            (l) => `
+            <tr class="hover:bg-slate-50">
+              <td class="py-2 px-3 text-slate-700 font-medium">${escapeHtml(l.linha)}</td>
+              <td class="py-2 px-3 text-right font-semibold text-sad-primary">${l.count}</td>
+            </tr>
+          `
+          )
+          .join('');
+      }
+
+      // Renderiza prévia de Premiação
+      const tbodyPrem = document.getElementById('tbody-premiacao');
+      document.getElementById('count-preview-premiacao').textContent = `${premResult.elegiveis.length} elegíveis`;
+
+      if (!state.premiacaoRawRows) {
+        tbodyPrem.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 text-center text-slate-400">
+              Importe a planilha bruta de premiação ou clique em "Carregar Exemplo (Nov/2026)".
+            </td>
+          </tr>
+        `;
+      } else if (premResult.elegiveis.length === 0) {
+        tbodyPrem.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 text-center text-slate-500">
+              Nenhum motorista elegível com pontuação maior que zero encontrado.
+            </td>
+          </tr>
+        `;
+      } else {
+        const rotuloTotal = document.getElementById('input-rotulo-total').value.trim() || 'Premiação total mensal:';
+        const itemsHtml = premResult.elegiveis
+          .map((item, idx) => {
+            const rowBg = idx % 2 === 0 ? 'bg-[#F7FAFC]' : 'bg-white';
+            return `
+              <tr class="${rowBg} hover:bg-sad-light/60 transition">
+                <td class="py-2 px-3 text-center whitespace-nowrap font-medium">${escapeHtml(item.matricula)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(item.motorista)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap">${item.qtdOcorrencias}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap">${escapeHtml(item.gravidade)}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap font-semibold text-sad-primary">${item.pontos}</td>
+                <td class="py-2 px-3 text-center whitespace-nowrap font-semibold text-slate-800">${formatBRL(item.valor)}</td>
+              </tr>
+            `;
+          })
+          .join('');
+
+        tbodyPrem.innerHTML =
+          itemsHtml +
+          `
+          <tr class="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300">
+            <td colspan="3" class="py-2.5 px-3"></td>
+            <td colspan="2" class="py-2.5 px-3 text-right">${escapeHtml(rotuloTotal)}</td>
+            <td class="py-2.5 px-3 text-center text-emerald-700">${formatBRL(premResult.totalValor)}</td>
+          </tr>
+        `;
+      }
+    }
+
+    /**
+     * Sanitiza sufixo de período para compor o nome do arquivo .xlsx
+     */
+    function buildFilePeriodSlug(periodoText) {
+      const cleaned = String(periodoText || '')
+        .trim()
+        .replace(/\s+at[eé]\s+/gi, '_')
+        .replace(/[\/\\:*?"<>|]+/g, '_')
+        .replace(/\s+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '');
+      return cleaned || 'Periodo';
+    }
+
+    /**
+     * Dispara download de um Blob / ArrayBuffer como arquivo no navegador
+     */
+    function triggerBrowserDownload(buffer, fileName) {
+      const blob = new Blob([buffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    /**
+     * Gera e baixa o arquivo Ocorrências_<Periodo>.xlsx usando ExcelJS
+     */
+    async function generateAndDownloadOcorrenciasXlsx() {
+      try {
+        if (!state.ocorrenciasRawRows) {
+          showAlert('Importe primeiro a planilha bruta de ocorrências.', 'warning');
+          return;
+        }
+
+        const periodo = document.getElementById('input-periodo').value.trim() || '01/11/2026 até 30/11/2026';
+        const data = state.processed.ocorrencias;
+        const linhasAlpha = state.processed.linhasAlpha;
+        const linhasDesc = state.processed.linhasDesc;
+        const totalOcorrencias = state.processed.totalOcorrencias;
+
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'Gerador de Relatórios SAD';
+        wb.created = new Date();
+
+        // ===========================
+        // ABA 1: Ocorrências
+        // ===========================
+        const wsOcc = wb.addWorksheet('Ocorrências', {
+          views: [{ showGridLines: true }],
+        });
+
+        wsOcc.mergeCells('A1:J1');
+        const cellTitle = wsOcc.getCell('A1');
+        cellTitle.value = 'Relatório de Ocorrências';
+        cellTitle.font = { name: 'Calibri', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
+        cellTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF366B69' } };
+        cellTitle.alignment = { horizontal: 'center', vertical: 'middle' };
+        wsOcc.getRow(1).height = 30;
+
+        wsOcc.mergeCells('A2:J2');
+        const cellPeriodo = wsOcc.getCell('A2');
+        cellPeriodo.value = `Período: ${periodo}`;
+        cellPeriodo.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+        cellPeriodo.alignment = { horizontal: 'left', vertical: 'middle' };
+        wsOcc.getRow(2).height = 24;
+
+        wsOcc.getRow(3).height = 10;
+
+        const headersOcc = [
+          'Data da Ocorrência',
+          'Matrícula',
+          'Motorista',
+          'Ocorrência',
+          'Categoria',
+          'Comentário de Fechamento',
+          'Data de Registro',
+          'Data de Fechamento',
+          'Fonte',
+          'Status',
+        ];
+        const headerRowOcc = wsOcc.getRow(4);
+        headerRowOcc.height = 26;
+
+        headersOcc.forEach((hText, index) => {
+          const cell = headerRowOcc.getCell(index + 1);
+          cell.value = hText;
+          cell.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF408582' } };
+          cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+            bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+            left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+            right: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+          };
+        });
+
+        data.forEach((item, idx) => {
+          const rowNum = 5 + idx;
+          const row = wsOcc.getRow(rowNum);
+          row.height = 22;
+          const fillArgb = idx % 2 === 0 ? 'FFF7FAFC' : 'FFFFFFFF';
+
+          const values = [
+            item.dataOcorrencia,
+            item.matricula,
+            item.motorista,
+            item.ocorrencia,
+            item.categoria,
+            item.comentarioFechamento || '-',
+            item.dataRegistro,
+            item.dataFechamento,
+            item.fonte,
+            item.status,
+          ];
+
+          values.forEach((val, colIdx) => {
+            const cell = row.getCell(colIdx + 1);
+            cell.value = val;
+            cell.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fillArgb } };
+            cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+            cell.border = {
+              top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            };
+          });
+        });
+
+        const occColWidths = [26, 16, 36, 40, 26, 34, 26, 26, 18, 18];
+        occColWidths.forEach((w, i) => {
+          wsOcc.getColumn(i + 1).width = w;
+        });
+
+        // ===========================
+        // ABA 2: Planilha1
+        // ===========================
+        const wsResumo = wb.addWorksheet('Planilha1', {
+          views: [{ showGridLines: true }],
+        });
+
+        wsResumo.getRow(3).height = 24;
+        const cA3 = wsResumo.getCell('A3');
+        const cB3 = wsResumo.getCell('B3');
+        cA3.value = 'Rótulos de Linha';
+        cB3.value = 'Contagem de Linha';
+        [cA3, cB3].forEach((c, idx) => {
+          c.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+          c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF408582' } };
+          c.alignment = { horizontal: idx === 0 ? 'left' : 'right', vertical: 'middle' };
+          c.border = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          };
+        });
+
+        let currentRow = 4;
+        linhasAlpha.forEach((entry, idx) => {
+          const r = wsResumo.getRow(currentRow);
+          r.height = 22;
+          const bg = idx % 2 === 0 ? 'FFF7FAFC' : 'FFFFFFFF';
+
+          const cellLinha = r.getCell(1);
+          const cellQtd = r.getCell(2);
+          cellLinha.value = entry.linha;
+          cellQtd.value = formatCleanInteger(entry.count);
+
+          cellLinha.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+          cellQtd.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+
+          cellLinha.alignment = { horizontal: 'left', vertical: 'middle' };
+          cellQtd.alignment = { horizontal: 'right', vertical: 'middle' };
+          cellQtd.numFmt = '0';
+
+          [cellLinha, cellQtd].forEach((cell) => {
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+            cell.border = {
+              top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            };
+          });
+
+          currentRow++;
+        });
+
+        const lastDataRow = Math.max(4, currentRow - 1);
+        const totalRow = wsResumo.getRow(currentRow);
+        totalRow.height = 24;
+        const cellTotalLabel = totalRow.getCell(1);
+        const cellTotalVal = totalRow.getCell(2);
+        cellTotalLabel.value = 'Total Geral';
+        cellTotalVal.value =
+          linhasAlpha.length > 0
+            ? { formula: `SUM(B4:B${lastDataRow})`, result: formatCleanInteger(totalOcorrencias) }
+            : 0;
+
+        cellTotalLabel.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+        cellTotalVal.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+        cellTotalLabel.alignment = { horizontal: 'left', vertical: 'middle' };
+        cellTotalVal.alignment = { horizontal: 'right', vertical: 'middle' };
+        cellTotalVal.numFmt = '0';
+
+        [cellTotalLabel, cellTotalVal].forEach((cell) => {
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FF94A3B8' } },
+            bottom: { style: 'double', color: { argb: 'FF64748B' } },
+            left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+            right: { style: 'thin', color: { argb: 'FF94A3B8' } },
+          };
+        });
+
+        const descStartRow = 21;
+        const descHeader = wsResumo.getRow(descStartRow);
+        descHeader.height = 24;
+        const e21 = descHeader.getCell(5);
+        const f21 = descHeader.getCell(6);
+        e21.value = 'Linha';
+        f21.value = 'Quantidade';
+        [e21, f21].forEach((c, idx) => {
+          c.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+          c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF366B69' } };
+          c.alignment = { horizontal: idx === 0 ? 'left' : 'right', vertical: 'middle' };
+          c.border = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            right: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+          };
+        });
+
+        linhasDesc.forEach((entry, idx) => {
+          const r = wsResumo.getRow(descStartRow + 1 + idx);
+          r.height = 22;
+          const bg = idx % 2 === 0 ? 'FFF7FAFC' : 'FFFFFFFF';
+          const cLinha = r.getCell(5);
+          const cQtd = r.getCell(6);
+          cLinha.value = entry.linha;
+          cQtd.value = formatCleanInteger(entry.count);
+          cLinha.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+          cQtd.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+          cLinha.alignment = { horizontal: 'left', vertical: 'middle' };
+          cQtd.alignment = { horizontal: 'right', vertical: 'middle' };
+          cQtd.numFmt = '0';
+
+          [cLinha, cQtd].forEach((c) => {
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+            c.border = {
+              top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            };
+          });
+        });
+
+        wsResumo.getColumn(1).width = 42;
+        wsResumo.getColumn(2).width = 26;
+        wsResumo.getColumn(3).width = 4;
+        wsResumo.getColumn(4).width = 4;
+        wsResumo.getColumn(5).width = 42;
+        wsResumo.getColumn(6).width = 20;
+
+        const buffer = await wb.xlsx.writeBuffer();
+        const slug = buildFilePeriodSlug(periodo);
+        triggerBrowserDownload(buffer, `Ocorrências_${slug}.xlsx`);
+        showAlert(`Arquivo "Ocorrências_${slug}.xlsx" gerado com sucesso!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showAlert(`Erro ao gerar Ocorrências (.xlsx): ${err.message}`, 'error');
+      }
+    }
+
+    /**
+     * Gera e baixa o arquivo Premiação_<Periodo>.xlsx usando ExcelJS
+     */
+    async function generateAndDownloadPremiacaoXlsx() {
+      try {
+        if (!state.premiacaoRawRows) {
+          showAlert('Importe primeiro a planilha bruta de premiação.', 'warning');
+          return;
+        }
+
+        const periodo = document.getElementById('input-periodo').value.trim() || '01/11/2026 até 30/11/2026';
+        const rotuloTotal = document.getElementById('input-rotulo-total').value.trim() || 'Premiação total mensal:';
+        const elegiveis = state.processed.premiacao;
+        const totalPremiacao = state.processed.totalPremiacao;
+
+        const wb = new ExcelJS.Workbook();
+        wb.creator = 'Gerador de Relatórios SAD';
+        wb.created = new Date();
+
+        const ws = wb.addWorksheet('Ocorrências', {
+          views: [{ showGridLines: true }],
+        });
+
+        ws.mergeCells('A1:F1');
+        const cTitle = ws.getCell('A1');
+        cTitle.value = 'Relatório de Premiação de Motoristas - Filial';
+        cTitle.font = { name: 'Calibri', size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
+        cTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF366B69' } };
+        cTitle.alignment = { horizontal: 'center', vertical: 'middle' };
+        ws.getRow(1).height = 30;
+
+        ws.mergeCells('A2:F2');
+        const cPeriodo = ws.getCell('A2');
+        cPeriodo.value = `Período: ${periodo}`;
+        cPeriodo.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+        cPeriodo.alignment = { horizontal: 'left', vertical: 'middle' };
+        ws.getRow(2).height = 24;
+
+        const headers = [
+          'Matrícula',
+          'Motorista',
+          'Ocorrências',
+          'Ocorrências',
+          'Pontos',
+          'Valores de premiação',
+        ];
+        const headerRow = ws.getRow(3);
+        headerRow.height = 26;
+
+        headers.forEach((text, i) => {
+          const cell = headerRow.getCell(i + 1);
+          cell.value = text;
+          cell.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF408582' } };
+          cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+          cell.border = {
+            top: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+            bottom: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+            left: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+            right: { style: 'thin', color: { argb: 'FFD1D5DB' } },
+          };
+        });
+
+        const firstDataRow = 4;
+        elegiveis.forEach((item, idx) => {
+          const rowNum = firstDataRow + idx;
+          const row = ws.getRow(rowNum);
+          row.height = 22;
+          const bg = idx % 2 === 0 ? 'FFF7FAFC' : 'FFFFFFFF';
+
+          const vals = [
+            item.matricula,
+            item.motorista,
+            formatCleanInteger(item.qtdOcorrencias),
+            item.gravidade,
+            formatCleanInteger(item.pontos),
+            Number(item.valor) || 0,
+          ];
+
+          vals.forEach((v, colIdx) => {
+            const cell = row.getCell(colIdx + 1);
+            cell.value = v;
+            cell.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+            cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+            cell.border = {
+              top: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              left: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+              right: { style: 'thin', color: { argb: 'FFE2E8F0' } },
+            };
+
+            if (colIdx === 2 || colIdx === 4) {
+              cell.numFmt = '0';
+            } else if (colIdx === 5) {
+              cell.numFmt = '"R$" #,##0.00';
+            }
+          });
+        });
+
+        const lastDriverRow = elegiveis.length > 0 ? firstDataRow + elegiveis.length - 1 : firstDataRow;
+
+        const totalRowNum = lastDriverRow + 2;
+        const totalRow = ws.getRow(totalRowNum);
+        totalRow.height = 26;
+
+        ws.mergeCells(`D${totalRowNum}:E${totalRowNum}`);
+        const cellTotalLabel = totalRow.getCell(4);
+        cellTotalLabel.value = rotuloTotal;
+        cellTotalLabel.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+        cellTotalLabel.alignment = { horizontal: 'right', vertical: 'middle' };
+
+        const cellTotalFormula = totalRow.getCell(6);
+        cellTotalFormula.value =
+          elegiveis.length > 0
+            ? { formula: `SUM(F${firstDataRow}:F${lastDriverRow})`, result: totalPremiacao }
+            : 0;
+        cellTotalFormula.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+        cellTotalFormula.alignment = { horizontal: 'center', vertical: 'middle' };
+        cellTotalFormula.numFmt = '"R$" #,##0.00';
+
+        [totalRow.getCell(4), totalRow.getCell(5), cellTotalFormula].forEach((c) => {
+          c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+          c.border = {
+            top: { style: 'thin', color: { argb: 'FF94A3B8' } },
+            bottom: { style: 'double', color: { argb: 'FF64748B' } },
+            left: { style: 'thin', color: { argb: 'FF94A3B8' } },
+            right: { style: 'thin', color: { argb: 'FF94A3B8' } },
+          };
+        });
+
+        const signRowNum = totalRowNum + 8;
+        const signRow = ws.getRow(signRowNum);
+        signRow.height = 24;
+
+        ws.mergeCells(`A${signRowNum}:B${signRowNum}`);
+        ws.mergeCells(`C${signRowNum}:D${signRowNum}`);
+        ws.mergeCells(`E${signRowNum}:F${signRowNum}`);
+
+        const s1 = signRow.getCell(1);
+        const s2 = signRow.getCell(3);
+        const s3 = signRow.getCell(5);
+
+        s1.value = 'Ass.Operação:___________________________';
+        s2.value = 'Ass.Operação:___________________________';
+        s3.value = 'Ass.Gestão:_____________________________';
+
+        [s1, s2, s3].forEach((s) => {
+          s.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF2D3748' } };
+          s.alignment = { horizontal: 'center', vertical: 'middle' };
+        });
+
+        const colWidths = [16, 40, 18, 34, 14, 26];
+        colWidths.forEach((w, idx) => {
+          ws.getColumn(idx + 1).width = w;
+        });
+
+        const buffer = await wb.xlsx.writeBuffer();
+        const slug = buildFilePeriodSlug(periodo);
+        triggerBrowserDownload(buffer, `Premiação_${slug}.xlsx`);
+        showAlert(`Arquivo "Premiação_${slug}.xlsx" gerado com sucesso!`, 'success');
+      } catch (err) {
+        console.error(err);
+        showAlert(`Erro ao gerar Premiação (.xlsx): ${err.message}`, 'error');
+      }
+    }
+
+    /**
+     * Carrega dados de exemplo de Novembro/2026 para testes
+     */
+    function loadSampleNovemberData() {
+      state.ocorrenciasRawRows = SAMPLE_NOV_2026.ocorrenciasRows;
+      state.ocorrenciasFileName = 'exemplo_ocorrencias_nov_2026.xlsx';
+      state.ocorrenciasDetectedPeriod = SAMPLE_NOV_2026.periodo;
+
+      state.premiacaoRawRows = SAMPLE_NOV_2026.premiacaoRows;
+      state.premiacaoFileName = 'exemplo_premiacao_nov_2026.xlsx';
+      state.premiacaoDetectedPeriod = SAMPLE_NOV_2026.periodo;
+
+      if (!state.periodoCustomizado) {
+        document.getElementById('input-periodo').value = SAMPLE_NOV_2026.periodo;
+      }
+
+      document.getElementById('badge-ocorrencias').className =
+        'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0';
+      document.getElementById('badge-ocorrencias').textContent = 'Exemplo Carregado';
+      document.getElementById('info-ocorrencias').innerHTML = `
+        <span class="font-medium text-slate-800 truncate">${escapeHtml(state.ocorrenciasFileName)}</span>
+        <span class="text-emerald-700 font-semibold shrink-0">${state.ocorrenciasRawRows.length} linhas</span>
+      `;
+
+      document.getElementById('badge-premiacao').className =
+        'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0';
+      document.getElementById('badge-premiacao').textContent = 'Exemplo Carregado';
+      document.getElementById('info-premiacao').innerHTML = `
+        <span class="font-medium text-slate-800 truncate">${escapeHtml(state.premiacaoFileName)}</span>
+        <span class="text-emerald-700 font-semibold shrink-0">${state.premiacaoRawRows.length} linhas</span>
+      `;
+
+      runProcessing();
+      showAlert('Dados de exemplo de Novembro/2026 carregados com sucesso.', 'success');
+    }
+
+    /**
+     * Manipula o upload de uma das planilhas brutas
+     */
+    async function handleFileUpload(file, kind) {
+      if (!file) return;
+
+      try {
+        const rows = await readSpreadsheetRows(file);
+        const detectedPeriod = extractPeriodFromRows(rows);
+        const periodoInput = document.getElementById('input-periodo');
+
+        if (kind === 'ocorrencias') {
+          state.ocorrenciasRawRows = rows;
+          state.ocorrenciasFileName = file.name;
+          state.ocorrenciasDetectedPeriod = detectedPeriod;
+
+          document.getElementById('badge-ocorrencias').className =
+            'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0';
+          document.getElementById('badge-ocorrencias').textContent = 'Carregado';
+          document.getElementById('info-ocorrencias').innerHTML = `
+            <span class="font-medium text-slate-800 truncate" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span>
+            <span class="text-emerald-700 font-semibold shrink-0">${rows.length} linhas</span>
+          `;
+
+          if (detectedPeriod && !state.periodoCustomizado) {
+            periodoInput.value = detectedPeriod;
+          }
+        } else {
+          state.premiacaoRawRows = rows;
+          state.premiacaoFileName = file.name;
+          state.premiacaoDetectedPeriod = detectedPeriod;
+
+          document.getElementById('badge-premiacao').className =
+            'text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0';
+          document.getElementById('badge-premiacao').textContent = 'Carregado';
+          document.getElementById('info-premiacao').innerHTML = `
+            <span class="font-medium text-slate-800 truncate" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span>
+            <span class="text-emerald-700 font-semibold shrink-0">${rows.length} linhas</span>
+          `;
+
+          if (detectedPeriod && !state.periodoCustomizado) {
+            periodoInput.value = detectedPeriod;
+          }
+        }
+
+        runProcessing();
+        showAlert(`Arquivo "${file.name}" carregado e processado com sucesso.`, 'success');
+      } catch (err) {
+        console.error(err);
+        showAlert(`Falha ao ler o arquivo "${file.name}": ${err.message}`, 'error');
+      }
+    }
+
+    /**
+     * Configura drag-and-drop e clique em uma dropzone
+     */
+    function setupDropzone(dropzoneId, inputId, kind) {
+      const zone = document.getElementById(dropzoneId);
+      const input = document.getElementById(inputId);
+
+      zone.addEventListener('click', () => input.click());
+      zone.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          input.click();
+        }
+      });
+
+      input.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (file) handleFileUpload(file, kind);
+        input.value = '';
+      });
+
+      ['dragenter', 'dragover'].forEach((evtName) => {
+        zone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.add('dropzone-active');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach((evtName) => {
+        zone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          zone.classList.remove('dropzone-active');
+        });
+      });
+
+      zone.addEventListener('drop', (e) => {
+        const dt = e.dataTransfer;
+        const file = dt && dt.files && dt.files[0];
+        if (file) handleFileUpload(file, kind);
+      });
+    }
+
+    /**
+     * Alterna entre as abas de prévia
+     */
+    function setupPreviewTabs() {
+      const tabOcc = document.getElementById('tab-ocorrencias');
+      const tabPrem = document.getElementById('tab-premiacao');
+      const panelOcc = document.getElementById('panel-ocorrencias');
+      const panelPrem = document.getElementById('panel-premiacao');
+
+      tabOcc.addEventListener('click', () => {
+        panelOcc.classList.remove('hidden');
+        panelPrem.classList.add('hidden');
+        tabOcc.className =
+          'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-sad-primary shadow-sm transition cursor-pointer';
+        tabPrem.className =
+          'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      });
+
+      tabPrem.addEventListener('click', () => {
+        panelPrem.classList.remove('hidden');
+        panelOcc.classList.add('hidden');
+        tabPrem.className =
+          'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-white text-sad-primary shadow-sm transition cursor-pointer';
+        tabOcc.className =
+          'px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer';
+      });
+    }
+
+    /**
+     * Limpa todos os arquivos e reseta o estado da aplicação
+     */
+    function clearAll() {
+      state.ocorrenciasRawRows = null;
+      state.ocorrenciasFileName = '';
+      state.ocorrenciasDetectedPeriod = '';
+      state.premiacaoRawRows = null;
+      state.premiacaoFileName = '';
+      state.premiacaoDetectedPeriod = '';
+      state.periodoCustomizado = false;
+
+      document.getElementById('badge-ocorrencias').className =
+        'text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 shrink-0';
+      document.getElementById('badge-ocorrencias').textContent = 'Pendente';
+      document.getElementById('info-ocorrencias').innerHTML = `
+        <span>Nenhum arquivo carregado</span>
+        <span class="text-sad-primary font-semibold group-hover:underline">Escolher arquivo</span>
+      `;
+
+      document.getElementById('badge-premiacao').className =
+        'text-xs font-medium px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-600 shrink-0';
+      document.getElementById('badge-premiacao').textContent = 'Pendente';
+      document.getElementById('info-premiacao').innerHTML = `
+        <span>Nenhum arquivo carregado</span>
+        <span class="text-sad-primary font-semibold group-hover:underline">Escolher arquivo</span>
+      `;
+
+      document.getElementById('input-periodo').value = '01/11/2026 até 30/11/2026';
+      document.getElementById('input-rotulo-total').value = 'Premiação total mensal:';
+
+      runProcessing();
+      showAlert('Dados limpos. Pronto para importar novas planilhas brutas.', 'info');
+    }
+
+    // Inicialização de eventos
+    document.addEventListener('DOMContentLoaded', () => {
+      setupDropzone('dropzone-ocorrencias', 'input-ocorrencias', 'ocorrencias');
+      setupDropzone('dropzone-premiacao', 'input-premiacao', 'premiacao');
+      setupPreviewTabs();
+
+      document.getElementById('input-periodo').addEventListener('input', () => {
+        state.periodoCustomizado = true;
+      });
+
+      document.getElementById('input-rotulo-total').addEventListener('input', () => {
+        runProcessing();
+      });
+
+      document.getElementById('btn-load-sample').addEventListener('click', loadSampleNovemberData);
+
+      document.getElementById('btn-processar').addEventListener('click', () => {
+        runProcessing();
+        showAlert('Prévia atualizada com as configurações atuais.', 'info');
+      });
+
+      document.getElementById('btn-dl-ocorrencias').addEventListener('click', generateAndDownloadOcorrenciasXlsx);
+      document.getElementById('btn-dl-premiacao').addEventListener('click', generateAndDownloadPremiacaoXlsx);
+      document.getElementById('btn-clear-all').addEventListener('click', clearAll);
+
+      runProcessing();
+    });
+  </script>
+</body>
+</html>

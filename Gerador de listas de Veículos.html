@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Formatador de Lista de Veículos</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    /* Barra de rolagem discreta para tema escuro */
+    textarea::-webkit-scrollbar,
+    pre::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    textarea::-webkit-scrollbar-thumb,
+    pre::-webkit-scrollbar-thumb {
+      background: #3f3f46;
+      border-radius: 9999px;
+    }
+    textarea::-webkit-scrollbar-thumb:hover,
+    pre::-webkit-scrollbar-thumb:hover {
+      background: #ef4444;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased selection:bg-red-500/30 selection:text-red-200">
+  <!-- Cabeçalho principal -->
+  <header class="bg-zinc-900/90 backdrop-blur-md border-b border-zinc-800 sticky top-0 z-20">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+      <div class="flex items-center gap-3.5">
+        <div class="w-11 h-11 rounded-xl bg-red-500/10 border border-red-500/30 text-red-500 flex items-center justify-center shadow-sm shadow-red-950/30 shrink-0">
+          <!-- Ícone SVG de veículo em vermelho -->
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
+            <circle cx="7" cy="17" r="2" />
+            <path d="M9 17h6" />
+            <circle cx="17" cy="17" r="2" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-zinc-50 tracking-tight flex items-center gap-2">
+            Organizador de Números de Veículos
+          </h1>
+          <p class="text-xs sm:text-sm text-zinc-400">
+            Extraia, limpe duplicatas, ordene e formate listas de frotas ou veículos rapidamente.
+          </p>
+        </div>
+      </div>
+
+      <!-- Indicador de salvamento automático -->
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <span id="saveStatus" class="inline-flex items-center gap-2 text-xs font-medium text-zinc-200 bg-zinc-800/90 border border-zinc-700/80 px-3 py-1.5 rounded-full">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 6 9 17l-5-5" />
+          </svg>
+          Preferências salvas
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <!-- Barra de métricas rápidas -->
+    <section aria-label="Resumo da lista" class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-zinc-900 rounded-2xl border border-zinc-800 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Extraídos</p>
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" x2="20" y1="9" y2="9" />
+            <line x1="4" x2="20" y1="15" y2="15" />
+            <line x1="10" x2="8" y1="3" y2="21" />
+            <line x1="16" x2="14" y1="3" y2="21" />
+          </svg>
+        </div>
+        <p id="statExtracted" class="mt-1.5 text-2xl font-bold text-zinc-50">0</p>
+        <p class="text-xs text-zinc-500 mt-0.5">Números encontrados</p>
+      </div>
+
+      <div class="bg-zinc-900 rounded-2xl border border-zinc-800 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Únicos / Final</p>
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z" />
+            <path d="m9 12 2 2 4-4" />
+          </svg>
+        </div>
+        <p id="statFinal" class="mt-1.5 text-2xl font-bold text-red-500">0</p>
+        <p class="text-xs text-zinc-500 mt-0.5">Prontos para copiar</p>
+      </div>
+
+      <div class="bg-zinc-900 rounded-2xl border border-zinc-800 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Duplicatas</p>
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+          </svg>
+        </div>
+        <p id="statDuplicates" class="mt-1.5 text-2xl font-bold text-zinc-100">0</p>
+        <p id="statDuplicatesSub" class="text-xs text-zinc-500 mt-0.5">Removidas</p>
+      </div>
+
+      <div class="bg-zinc-900 rounded-2xl border border-zinc-800 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium text-zinc-400 uppercase tracking-wider">Grupos / Faixas</p>
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect width="7" height="7" x="3" y="3" rx="1" />
+            <rect width="7" height="7" x="14" y="3" rx="1" />
+            <rect width="7" height="7" x="14" y="14" rx="1" />
+            <rect width="7" height="7" x="3" y="14" rx="1" />
+          </svg>
+        </div>
+        <p id="statGroups" class="mt-1.5 text-2xl font-bold text-zinc-200">0</p>
+        <p id="statGroupsSub" class="text-xs text-zinc-500 mt-0.5">De acordo com o filtro</p>
+      </div>
+    </section>
+
+    <!-- Área principal em 2 colunas em telas médias/grandes -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Coluna esquerda: Entrada de dados -->
+      <section class="lg:col-span-5 bg-zinc-900 rounded-2xl border border-zinc-800 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-start gap-2.5">
+            <span class="mt-0.5 text-red-500 shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                <rect width="8" height="4" x="8" y="2" rx="1" ry="1" />
+              </svg>
+            </span>
+            <div>
+              <h2 class="text-base font-semibold text-zinc-100">1. Cole ou digite os números</h2>
+              <p class="text-xs text-zinc-400">Aceita espaços, vírgulas, quebras de linha ou textos soltos.</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            id="btnClear"
+            class="inline-flex items-center gap-1.5 text-xs font-medium text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 px-3 py-2 rounded-xl transition cursor-pointer"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h18" />
+              <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6" />
+              <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2" />
+            </svg>
+            Limpar
+          </button>
+        </div>
+
+        <div>
+          <label for="rawInput" class="sr-only">Números de veículos brutos</label>
+          <textarea
+            id="rawInput"
+            rows="9"
+            placeholder="Ex: 104, 208; 104&#10;veículo 312 / carro #045&#10;208   510, 1020"
+            class="w-full rounded-xl border border-zinc-700 bg-zinc-950 focus:bg-zinc-950 focus:border-red-500 focus:ring-4 focus:ring-red-500/15 p-3.5 text-sm font-mono text-zinc-100 placeholder:text-zinc-600 outline-none transition resize-y"
+          ></textarea>
+        </div>
+
+        <!-- Exemplos rápidos para testar -->
+        <div class="pt-1">
+          <p class="text-xs font-medium text-zinc-400 mb-2 flex items-center gap-1.5">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+            </svg>
+            Exemplos rápidos para testar:
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-example="mixed"
+              class="example-btn text-xs font-medium bg-zinc-800 hover:bg-zinc-700/80 border border-zinc-700 hover:border-red-500/40 text-zinc-200 px-3 py-2 rounded-xl transition cursor-pointer"
+            >
+              Bloco bagunçado + duplicatas
+            </button>
+            <button
+              type="button"
+              data-example="fleet"
+              class="example-btn text-xs font-medium bg-zinc-800 hover:bg-zinc-700/80 border border-zinc-700 hover:border-red-500/40 text-zinc-200 px-3 py-2 rounded-xl transition cursor-pointer"
+            >
+              Frota por centenas (100–500)
+            </button>
+            <button
+              type="button"
+              data-example="zeros"
+              class="example-btn text-xs font-medium bg-zinc-800 hover:bg-zinc-700/80 border border-zinc-700 hover:border-red-500/40 text-zinc-200 px-3 py-2 rounded-xl transition cursor-pointer"
+            >
+              Com zeros à esquerda (007, 042)
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Coluna direita: Regras, Formatação e Resultado -->
+      <div class="lg:col-span-7 space-y-6">
+        <!-- Painel de configurações -->
+        <section class="bg-zinc-900 rounded-2xl border border-zinc-800 p-4 sm:p-5 shadow-sm space-y-5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+              <span class="text-red-500 shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="4" x2="20" y1="21" y2="21" />
+                  <line x1="4" x2="20" y1="14" y2="14" />
+                  <line x1="4" x2="20" y1="7" y2="7" />
+                  <circle cx="9" cy="7" r="2" />
+                  <circle cx="15" cy="14" r="2" />
+                  <circle cx="9" cy="21" r="2" />
+                </svg>
+              </span>
+              <h2 class="text-base font-semibold text-zinc-100">2. Limpeza, ordenação e formato</h2>
+            </div>
+            <button
+              type="button"
+              id="btnResetDefaults"
+              class="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 hover:text-red-400 transition cursor-pointer"
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+                <path d="M3 3v5h5" />
+              </svg>
+              Restaurar padrão
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Tratamento de duplicatas -->
+            <div>
+              <label for="duplicateMode" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                Números duplicados
+              </label>
+              <select
+                id="duplicateMode"
+                class="w-full rounded-xl border border-zinc-700 bg-zinc-950 focus:border-red-500 focus:ring-4 focus:ring-red-500/15 px-3 py-2.5 text-sm text-zinc-100 outline-none transition"
+              >
+                <option value="remove">Remover duplicatas (recomendado)</option>
+                <option value="keep">Manter todas as ocorrências</option>
+              </select>
+            </div>
+
+            <!-- Ordenação -->
+            <div>
+              <label for="sortMode" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                Ordenação e agrupamento
+              </label>
+              <select
+                id="sortMode"
+                class="w-full rounded-xl border border-zinc-700 bg-zinc-950 focus:border-red-500 focus:ring-4 focus:ring-red-500/15 px-3 py-2.5 text-sm text-zinc-100 outline-none transition"
+              >
+                <option value="asc">Numérica crescente (1, 2, 10...)</option>
+                <option value="desc">Numérica decrescente (10, 2, 1...)</option>
+                <option value="input">Manter ordem de entrada</option>
+                <option value="tens">Agrupar por dezena (ex: 10s, 20s)</option>
+                <option value="hundreds">Agrupar por centena (ex: 100s, 200s)</option>
+                <option value="prefix">Agrupar por prefixo inicial (1º dígito)</option>
+              </select>
+            </div>
+
+            <!-- Formato de saída -->
+            <div>
+              <label for="formatMode" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                Formato da lista de saída
+              </label>
+              <select
+                id="formatMode"
+                class="w-full rounded-xl border border-zinc-700 bg-zinc-950 focus:border-red-500 focus:ring-4 focus:ring-red-500/15 px-3 py-2.5 text-sm text-zinc-100 outline-none transition"
+              >
+                <option value="newline">Um por linha</option>
+                <option value="comma">Separados por vírgula (, )</option>
+                <option value="semicolon">Separados por ponto e vírgula (; )</option>
+                <option value="space">Separados por espaço</option>
+                <option value="slash">Separados por barra ( / )</option>
+                <option value="numbered">Numerados (1. ..., 2. ...)</option>
+                <option value="columns">Em colunas / blocos (2 colunas)</option>
+              </select>
+            </div>
+
+            <!-- Zeros à esquerda e dígitos mínimos -->
+            <div>
+              <label for="leadingZeroMode" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                Zeros à esquerda / Dígitos
+              </label>
+              <select
+                id="leadingZeroMode"
+                class="w-full rounded-xl border border-zinc-700 bg-zinc-950 focus:border-red-500 focus:ring-4 focus:ring-red-500/15 px-3 py-2.5 text-sm text-zinc-100 outline-none transition"
+              >
+                <option value="strip">Remover zeros (007 → 7)</option>
+                <option value="preserve">Manter como digitado (007 → 007)</option>
+                <option value="pad2">Mínimo 2 dígitos (7 → 07)</option>
+                <option value="pad3">Mínimo 3 dígitos (7 → 007)</option>
+                <option value="pad4">Mínimo 4 dígitos (7 → 0007)</option>
+                <option value="pad5">Mínimo 5 dígitos (7 → 00007)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Prefixo e sufixo personalizados -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+            <div>
+              <label for="prefixInput" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                Prefixo personalizado (opcional)
+              </label>
+              <input
+                type="text"
+                id="prefixInput"
+                placeholder='Ex: Veículo '
+                class="w-full rounded-xl border border-zinc-700 bg-zinc-950 focus:border-red-500 focus:ring-4 focus:ring-red-500/15 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition"
+              />
+            </div>
+
+            <div>
+              <label for="suffixInput" class="block text-xs font-semibold text-zinc-300 mb-1.5">
+                Sufixo personalizado (opcional)
+              </label>
+              <input
+                type="text"
+                id="suffixInput"
+                placeholder='Ex:  - OK'
+                class="w-full rounded-xl border border-zinc-700 bg-zinc-950 focus:border-red-500 focus:ring-4 focus:ring-red-500/15 px-3 py-2 text-sm text-zinc-100 placeholder:text-zinc-600 outline-none transition"
+              />
+            </div>
+          </div>
+        </section>
+
+        <!-- Resultado formatado e botão copiar -->
+        <section class="bg-zinc-900 rounded-2xl border border-zinc-800 p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-start gap-2.5">
+              <span class="mt-0.5 text-red-500 shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="8" x2="21" y1="6" y2="6" />
+                  <line x1="8" x2="21" y1="12" y2="12" />
+                  <line x1="8" x2="21" y1="18" y2="18" />
+                  <line x1="3" x2="3.01" y1="6" y2="6" />
+                  <line x1="3" x2="3.01" y1="12" y2="12" />
+                  <line x1="3" x2="3.01" y1="18" y2="18" />
+                </svg>
+              </span>
+              <div>
+                <h2 class="text-base font-semibold text-zinc-100">3. Lista formatada</h2>
+                <p id="groupSummary" class="text-xs text-zinc-400">Nenhuma informação processada ainda.</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              id="btnCopy"
+              class="inline-flex items-center justify-center gap-2 bg-red-600 hover:bg-red-500 active:scale-[0.99] text-white font-semibold text-sm px-4 py-2.5 rounded-xl shadow-md shadow-red-950/40 transition cursor-pointer shrink-0"
+            >
+              <svg id="copyIcon" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+              </svg>
+              <span id="copyBtnText">Copiar lista formatada</span>
+            </button>
+          </div>
+
+          <!-- Feedback visual de cópia / status -->
+          <div id="statusBanner" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-medium transition"></div>
+
+          <!-- Caixa de saída -->
+          <div class="relative">
+            <pre
+              id="outputBox"
+              class="w-full min-h-[210px] max-h-[420px] overflow-auto rounded-xl border border-zinc-800 bg-zinc-950 text-zinc-100 p-4 text-sm font-mono whitespace-pre-wrap break-words leading-relaxed"
+            ></pre>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Chave usada no localStorage para salvar preferências e último texto
+      const STORAGE_KEY = 'veiculos_formatador_prefs_v1';
+
+      // Preferências padrão
+      const DEFAULT_PREFS = {
+        duplicateMode: 'remove',
+        sortMode: 'asc',
+        formatMode: 'newline',
+        leadingZeroMode: 'strip',
+        prefix: '',
+        suffix: '',
+        rawInput: ''
+      };
+
+      // Exemplos prontos para testar rapidamente
+      const EXAMPLES = {
+        mixed:
+          'Carro 104, 208; 104\nVeículo #045 / 312\n208   510, 1020\nPrefixo: 045 e 89 - pátio A',
+        fleet:
+          '305 112 204 108 501 219 101 340 415 204 512 125',
+        zeros:
+          '007, 0042, 007, 0105, 003, 042, 0999'
+      };
+
+      // Elementos da interface
+      const els = {
+        rawInput: document.getElementById('rawInput'),
+        duplicateMode: document.getElementById('duplicateMode'),
+        sortMode: document.getElementById('sortMode'),
+        formatMode: document.getElementById('formatMode'),
+        leadingZeroMode: document.getElementById('leadingZeroMode'),
+        prefixInput: document.getElementById('prefixInput'),
+        suffixInput: document.getElementById('suffixInput'),
+        outputBox: document.getElementById('outputBox'),
+        btnCopy: document.getElementById('btnCopy'),
+        copyBtnText: document.getElementById('copyBtnText'),
+        btnClear: document.getElementById('btnClear'),
+        btnResetDefaults: document.getElementById('btnResetDefaults'),
+        statusBanner: document.getElementById('statusBanner'),
+        saveStatus: document.getElementById('saveStatus'),
+        groupSummary: document.getElementById('groupSummary'),
+        statExtracted: document.getElementById('statExtracted'),
+        statFinal: document.getElementById('statFinal'),
+        statDuplicates: document.getElementById('statDuplicates'),
+        statDuplicatesSub: document.getElementById('statDuplicatesSub'),
+        statGroups: document.getElementById('statGroups'),
+        statGroupsSub: document.getElementById('statGroupsSub')
+      };
+
+      let copyTimeout = null;
+      let saveTimeout = null;
+
+      /**
+       * Exibe uma mensagem no banner de status (substituindo alert()).
+       */
+      function showStatus(message, type = 'info') {
+        els.statusBanner.textContent = message;
+        els.statusBanner.classList.remove(
+          'hidden',
+          'bg-emerald-950/70',
+          'text-emerald-300',
+          'border',
+          'border-emerald-500/30',
+          'bg-red-950/70',
+          'text-red-300',
+          'border-red-500/30',
+          'bg-zinc-800',
+          'text-zinc-200',
+          'border-zinc-700'
+        );
+
+        if (type === 'success') {
+          els.statusBanner.classList.add('bg-emerald-950/70', 'text-emerald-300', 'border', 'border-emerald-500/30');
+        } else if (type === 'warning') {
+          els.statusBanner.classList.add('bg-red-950/70', 'text-red-300', 'border', 'border-red-500/30');
+        } else {
+          els.statusBanner.classList.add('bg-zinc-800', 'text-zinc-200', 'border', 'border-zinc-700');
+        }
+      }
+
+      function hideStatus() {
+        els.statusBanner.classList.add('hidden');
+      }
+
+      /**
+       * Carrega as preferências salvas no localStorage com segurança.
+       */
+      function loadPrefs() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (!saved) return { ...DEFAULT_PREFS };
+          const parsed = JSON.parse(saved);
+          return { ...DEFAULT_PREFS, ...parsed };
+        } catch (err) {
+          console.warn('Não foi possível carregar preferências salvas:', err);
+          return { ...DEFAULT_PREFS };
+        }
+      }
+
+      /**
+       * Salva as preferências atuais no localStorage.
+       */
+      function savePrefs() {
+        try {
+          const current = {
+            duplicateMode: els.duplicateMode.value,
+            sortMode: els.sortMode.value,
+            formatMode: els.formatMode.value,
+            leadingZeroMode: els.leadingZeroMode.value,
+            prefix: els.prefixInput.value,
+            suffix: els.suffixInput.value,
+            rawInput: els.rawInput.value
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+
+          const checkIcon =
+            '<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-red-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5" /></svg>';
+
+          els.saveStatus.innerHTML = `${checkIcon}Preferências salvas`;
+          clearTimeout(saveTimeout);
+          saveTimeout = setTimeout(() => {
+            els.saveStatus.innerHTML = `${checkIcon}Salvo automaticamente`;
+          }, 1200);
+        } catch (err) {
+          console.warn('Não foi possível salvar no localStorage:', err);
+        }
+      }
+
+      /**
+       * Aplica um conjunto de preferências nos campos da interface.
+       */
+      function applyPrefsToUI(prefs) {
+        els.duplicateMode.value = prefs.duplicateMode;
+        els.sortMode.value = prefs.sortMode;
+        els.formatMode.value = prefs.formatMode;
+        els.leadingZeroMode.value = prefs.leadingZeroMode;
+        els.prefixInput.value = prefs.prefix;
+        els.suffixInput.value = prefs.suffix;
+        els.rawInput.value = prefs.rawInput;
+      }
+
+      /**
+       * Extrai sequências numéricas do texto bruto, normalizando zeros à esquerda conforme escolhido.
+       */
+      function extractVehicleNumbers(text, leadingZeroMode) {
+        if (!text || !text.trim()) return [];
+
+        // Encontra todas as sequências de dígitos (0-9)
+        const matches = text.match(/\d+/g);
+        if (!matches) return [];
+
+        return matches.map((rawDigits, index) => {
+          const numericValue = Number(rawDigits);
+          // Caso o número seja "000", garante pelo menos "0" ao remover zeros à esquerda
+          const stripped = rawDigits.replace(/^0+/, '') || '0';
+          let displayValue = stripped;
+
+          if (leadingZeroMode === 'preserve') {
+            displayValue = rawDigits;
+          } else if (leadingZeroMode.startsWith('pad')) {
+            const minDigits = Number(leadingZeroMode.replace('pad', '')) || 1;
+            displayValue = stripped.padStart(minDigits, '0');
+          }
+
+          return {
+            raw: rawDigits,
+            value: numericValue,
+            display: displayValue,
+            orderIndex: index
+          };
+        });
+      }
+
+      /**
+       * Lida com duplicatas de acordo com a configuração escolhida.
+       * A comparação de duplicidade considera o valor numérico real (ex: "07" e "7" são o mesmo veículo).
+       */
+      function handleDuplicates(items, mode) {
+        if (mode === 'keep') {
+          return { list: items.slice(), removedCount: 0 };
+        }
+
+        const seen = new Set();
+        const uniqueList = [];
+        let removedCount = 0;
+
+        for (const item of items) {
+          const key = String(item.value);
+          if (seen.has(key)) {
+            removedCount += 1;
+          } else {
+            seen.add(key);
+            uniqueList.push(item);
+          }
+        }
+
+        return { list: uniqueList, removedCount };
+      }
+
+      /**
+       * Retorna o rótulo de agrupamento para dezena, centena ou prefixo.
+       */
+      function getGroupLabel(item, sortMode) {
+        const val = item.value;
+        if (sortMode === 'tens') {
+          const start = Math.floor(val / 10) * 10;
+          return `Dezena ${start}–${start + 9}`;
+        }
+        if (sortMode === 'hundreds') {
+          const start = Math.floor(val / 100) * 100;
+          return `Centena ${start}–${start + 99}`;
+        }
+        if (sortMode === 'prefix') {
+          const firstDigit = String(item.display)[0] || '0';
+          return `Prefixo ${firstDigit}`;
+        }
+        return null;
+      }
+
+      /**
+       * Ordena ou agrupa os itens conforme a opção selecionada.
+       */
+      function sortItems(items, sortMode) {
+        const copy = items.slice();
+
+        if (sortMode === 'input') {
+          return copy.sort((a, b) => a.orderIndex - b.orderIndex);
+        }
+        if (sortMode === 'asc') {
+          return copy.sort((a, b) => a.value - b.value || a.orderIndex - b.orderIndex);
+        }
+        if (sortMode === 'desc') {
+          return copy.sort((a, b) => b.value - a.value || a.orderIndex - b.orderIndex);
+        }
+
+        // Modos de agrupamento: ordena numericamente e agrupa por faixa/prefixo
+        return copy.sort((a, b) => a.value - b.value || a.orderIndex - b.orderIndex);
+      }
+
+      /**
+       * Aplica prefixo e sufixo a um item formatado.
+       */
+      function decorateItem(text, prefix, suffix) {
+        return `${prefix}${text}${suffix}`;
+      }
+
+      /**
+       * Monta o texto final respeitando o modo de formatação e eventuais grupos.
+       */
+      function formatOutput(items, options) {
+        const { sortMode, formatMode, prefix, suffix } = options;
+
+        if (!items.length) {
+          return { text: '', groupCount: 0, groupsInfo: [] };
+        }
+
+        const isGrouping = ['tens', 'hundreds', 'prefix'].includes(sortMode);
+
+        // Agrupa os itens se o usuário escolheu dezena, centena ou prefixo
+        if (isGrouping) {
+          const groupsMap = new Map();
+          for (const item of items) {
+            const label = getGroupLabel(item, sortMode);
+            if (!groupsMap.has(label)) {
+              groupsMap.set(label, []);
+            }
+            groupsMap.get(label).push(item);
+          }
+
+          const groupsArray = Array.from(groupsMap.entries());
+          const blocks = groupsArray.map(([label, groupItems]) => {
+            const formattedItems = groupItems.map((it, idx) => {
+              const decorated = decorateItem(it.display, prefix, suffix);
+              return formatMode === 'numbered' ? `${idx + 1}. ${decorated}` : decorated;
+            });
+
+            let joinedItems = '';
+            if (formatMode === 'comma') {
+              joinedItems = formattedItems.join(', ');
+            } else if (formatMode === 'semicolon') {
+              joinedItems = formattedItems.join('; ');
+            } else if (formatMode === 'space') {
+              joinedItems = formattedItems.join(' ');
+            } else if (formatMode === 'slash') {
+              joinedItems = formattedItems.join(' / ');
+            } else if (formatMode === 'columns') {
+              joinedItems = formatTwoColumns(formattedItems);
+            } else {
+              joinedItems = formattedItems.join('\n');
+            }
+
+            return `[${label} (${groupItems.length})]\n${joinedItems}`;
+          });
+
+          return {
+            text: blocks.join('\n\n'),
+            groupCount: groupsArray.length,
+            groupsInfo: groupsArray.map(([label, arr]) => `${label}: ${arr.length}`)
+          };
+        }
+
+        // Sem agrupamento: formatação direta da lista
+        const decoratedList = items.map((it) => decorateItem(it.display, prefix, suffix));
+
+        let text = '';
+        if (formatMode === 'newline') {
+          text = decoratedList.join('\n');
+        } else if (formatMode === 'comma') {
+          text = decoratedList.join(', ');
+        } else if (formatMode === 'semicolon') {
+          text = decoratedList.join('; ');
+        } else if (formatMode === 'space') {
+          text = decoratedList.join(' ');
+        } else if (formatMode === 'slash') {
+          text = decoratedList.join(' / ');
+        } else if (formatMode === 'numbered') {
+          text = decoratedList.map((val, idx) => `${idx + 1}. ${val}`).join('\n');
+        } else if (formatMode === 'columns') {
+          text = formatTwoColumns(decoratedList);
+        }
+
+        return { text, groupCount: 0, groupsInfo: [] };
+      }
+
+      /**
+       * Organiza uma lista de strings em 2 colunas alinhadas.
+       */
+      function formatTwoColumns(list) {
+        if (!list.length) return '';
+        const half = Math.ceil(list.length / 2);
+        const col1 = list.slice(0, half);
+        const col2 = list.slice(half);
+        const maxCol1Len = Math.max(...col1.map((s) => s.length), 6);
+
+        const lines = [];
+        for (let i = 0; i < half; i += 1) {
+          const left = col1[i].padEnd(maxCol1Len + 4, ' ');
+          const right = col2[i] !== undefined ? col2[i] : '';
+          lines.push(`${left}${right}`.trimEnd());
+        }
+        return lines.join('\n');
+      }
+
+      /**
+       * Executa o pipeline completo de processamento e atualiza a tela.
+       */
+      function processAll() {
+        try {
+          const rawText = els.rawInput.value;
+          const duplicateMode = els.duplicateMode.value;
+          const sortMode = els.sortMode.value;
+          const formatMode = els.formatMode.value;
+          const leadingZeroMode = els.leadingZeroMode.value;
+          const prefix = els.prefixInput.value;
+          const suffix = els.suffixInput.value;
+
+          const extracted = extractVehicleNumbers(rawText, leadingZeroMode);
+          const { list: deduped, removedCount } = handleDuplicates(extracted, duplicateMode);
+          const sorted = sortItems(deduped, sortMode);
+          const formatted = formatOutput(sorted, {
+            sortMode,
+            formatMode,
+            prefix,
+            suffix
+          });
+
+          // Atualiza métricas
+          els.statExtracted.textContent = String(extracted.length);
+          els.statFinal.textContent = String(sorted.length);
+          els.statDuplicates.textContent = String(removedCount);
+
+          if (duplicateMode === 'keep') {
+            els.statDuplicatesSub.textContent = removedCount > 0 ? 'Mantidas na lista' : 'Nenhuma encontrada';
+          } else {
+            els.statDuplicatesSub.textContent = 'Removidas';
+          }
+
+          if (formatted.groupCount > 0) {
+            els.statGroups.textContent = String(formatted.groupCount);
+            els.statGroupsSub.textContent = 'Grupos criados';
+            els.groupSummary.textContent = formatted.groupsInfo.join(' • ');
+          } else {
+            els.statGroups.textContent = sorted.length > 0 ? '1' : '0';
+            els.statGroupsSub.textContent = 'Lista única';
+            els.groupSummary.textContent =
+              sorted.length > 0
+                ? `${sorted.length} ${sorted.length === 1 ? 'veículo pronto' : 'veículos prontos'} para uso.`
+                : 'Cole ou digite números de veículos à esquerda para começar.';
+          }
+
+          // Atualiza caixa de saída
+          if (!sorted.length) {
+            els.outputBox.textContent = 'Nenhum número de veículo encontrado.';
+            els.outputBox.classList.add('text-zinc-500');
+            els.outputBox.classList.remove('text-zinc-100');
+          } else {
+            els.outputBox.textContent = formatted.text;
+            els.outputBox.classList.remove('text-zinc-500');
+            els.outputBox.classList.add('text-zinc-100');
+          }
+
+          savePrefs();
+        } catch (err) {
+          console.error('Erro ao processar lista:', err);
+          showStatus('Ocorreu um erro ao processar a lista. Verifique o texto digitado.', 'warning');
+        }
+      }
+
+      /**
+       * Copia a lista formatada para a área de transferência com fallback compatível.
+       */
+      function copyFormattedList() {
+        const textToCopy = els.outputBox.textContent || '';
+        const hasValidItems = Number(els.statFinal.textContent) > 0;
+
+        if (!hasValidItems || !textToCopy.trim()) {
+          showStatus('Não há números formatados para copiar.', 'warning');
+          return;
+        }
+
+        const onCopied = () => {
+          els.copyBtnText.textContent = 'Copiado!';
+          els.btnCopy.classList.remove('bg-red-600', 'hover:bg-red-500');
+          els.btnCopy.classList.add('bg-emerald-600', 'hover:bg-emerald-500');
+          showStatus('Lista formatada copiada para a área de transferência.', 'success');
+
+          clearTimeout(copyTimeout);
+          copyTimeout = setTimeout(() => {
+            els.copyBtnText.textContent = 'Copiar lista formatada';
+            els.btnCopy.classList.remove('bg-emerald-600', 'hover:bg-emerald-500');
+            els.btnCopy.classList.add('bg-red-600', 'hover:bg-red-500');
+          }, 1800);
+        };
+
+        // Tenta execCommand primeiro (funciona bem em iframes) e fallback para Clipboard API
+        try {
+          const tempTextarea = document.createElement('textarea');
+          tempTextarea.value = textToCopy;
+          tempTextarea.setAttribute('readonly', '');
+          tempTextarea.style.position = 'fixed';
+          tempTextarea.style.left = '-9999px';
+          document.body.appendChild(tempTextarea);
+          tempTextarea.select();
+          const successful = document.execCommand('copy');
+          document.body.removeChild(tempTextarea);
+
+          if (successful) {
+            onCopied();
+            return;
+          }
+        } catch (err) {
+          // Segue para tentativa moderna
+        }
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard
+            .writeText(textToCopy)
+            .then(onCopied)
+            .catch(() => {
+              showStatus('Não foi possível copiar automaticamente. Selecione e copie manualmente.', 'warning');
+            });
+        } else {
+          showStatus('Não foi possível copiar automaticamente. Selecione e copie manualmente.', 'warning');
+        }
+      }
+
+      /**
+       * Associa todos os eventos da aplicação.
+       */
+      function bindEvents() {
+        const liveInputs = [
+          els.rawInput,
+          els.duplicateMode,
+          els.sortMode,
+          els.formatMode,
+          els.leadingZeroMode,
+          els.prefixInput,
+          els.suffixInput
+        ];
+
+        liveInputs.forEach((el) => {
+          el.addEventListener('input', () => {
+            hideStatus();
+            processAll();
+          });
+          el.addEventListener('change', () => {
+            hideStatus();
+            processAll();
+          });
+        });
+
+        els.btnCopy.addEventListener('click', copyFormattedList);
+
+        els.btnClear.addEventListener('click', () => {
+          els.rawInput.value = '';
+          hideStatus();
+          processAll();
+          els.rawInput.focus();
+          showStatus('Entrada limpa.', 'info');
+        });
+
+        els.btnResetDefaults.addEventListener('click', () => {
+          const currentText = els.rawInput.value;
+          applyPrefsToUI({ ...DEFAULT_PREFS, rawInput: currentText });
+          hideStatus();
+          processAll();
+          showStatus('Preferências restauradas para o padrão.', 'info');
+        });
+
+        document.querySelectorAll('.example-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.getAttribute('data-example');
+            if (key && EXAMPLES[key]) {
+              els.rawInput.value = EXAMPLES[key];
+              hideStatus();
+              processAll();
+              showStatus('Exemplo carregado! Teste mudar a ordenação ou o formato.', 'info');
+            }
+          });
+        });
+      }
+
+      // Inicialização
+      const initialPrefs = loadPrefs();
+      applyPrefsToUI(initialPrefs);
+      bindEvents();
+      processAll();
+    })();
+  </script>
+</body>
+</html>
