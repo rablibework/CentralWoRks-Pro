@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consulta de Ocorrências por Matrícula — CNO/CMO</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #111111;
+      --surface-2: #18181b;
+      --border: #27272a;
+      --text: #f4f4f5;
+      --muted: #a1a1aa;
+      --accent: #ef4444;
+      --accent-hover: #dc2626;
+      --accent-soft: rgba(239, 68, 68, 0.14);
+      --ok: #22c55e;
+      --ok-bg: #d9ead3;
+      --ok-text: #14532d;
+      --bad-bg: #f4cccc;
+      --bad-text: #7f1d1d;
+      --warn-bg: #fff2cc;
+      --warn-text: #78350f;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+      padding: 20px 16px 48px;
+    }
+
+    .container {
+      max-width: 1480px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 22px;
+      margin-bottom: 18px;
+    }
+
+    .title-group h1 {
+      font-size: 1.3rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      background: var(--accent-soft);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .subtitle {
+      font-size: 0.84rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    button, .btn-label {
+      font-family: inherit;
+      font-size: 0.84rem;
+      font-weight: 600;
+      border-radius: 9px;
+      padding: 9px 14px;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    button:hover, .btn-label:hover {
+      border-color: #3f3f46;
+      background: #222227;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    button.primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    .toast {
+      display: none;
+      margin-bottom: 16px;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      background: var(--accent-soft);
+      color: #fecaca;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .toast.show {
+      display: flex;
+    }
+
+    .toast.ok {
+      border-color: rgba(34, 197, 94, 0.4);
+      background: rgba(34, 197, 94, 0.12);
+      color: #bbf7d0;
+    }
+
+    .search-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 20px;
+      margin-bottom: 18px;
+      display: grid;
+      grid-template-columns: 1.3fr 0.8fr 0.9fr auto;
+      gap: 12px;
+      align-items: end;
+    }
+
+    .search-panel .span-2 {
+      grid-column: span 2;
+    }
+
+    @media (max-width: 900px) {
+      .search-panel {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .search-panel {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .field label {
+      display: block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 0.92rem;
+    }
+
+    .field input:focus, .field select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(155px, 1fr)) minmax(280px, 1.7fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 1120px) {
+      .kpis {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .kpi-card.ranking-card {
+        grid-column: span 2;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .kpis {
+        grid-template-columns: 1fr;
+      }
+      .kpi-card.ranking-card {
+        grid-column: span 1;
+      }
+    }
+
+    .ranking-list {
+      list-style: none;
+      margin-top: 7px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .ranking-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.78rem;
+      line-height: 1.25;
+      padding: 4px 8px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .ranking-left {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .ranking-pos {
+      font-size: 0.68rem;
+      font-weight: 800;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: var(--accent-soft);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+
+    .ranking-name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    .ranking-count {
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      color: #f4f4f5;
+      flex-shrink: 0;
+    }
+
+    .ranking-empty {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .kpi-card.highlight {
+      border-color: rgba(239, 68, 68, 0.55);
+      background: linear-gradient(180deg, rgba(239, 68, 68, 0.11) 0%, var(--surface) 100%);
+    }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .kpi-value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-sub {
+      font-size: 0.76rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .table-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .table-scroll {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.78rem;
+      min-width: 1380px;
+    }
+
+    thead th {
+      background: #16161a;
+      color: #e4e4e7;
+      font-weight: 700;
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding: 11px 8px;
+      border-bottom: 1px solid var(--border);
+      border-right: 1px solid #222228;
+      text-align: center;
+      white-space: nowrap;
+      position: sticky;
+      top: 0;
+      z-index: 2;
+    }
+
+    tbody td {
+      padding: 9px 8px;
+      border-bottom: 1px solid #202026;
+      border-right: 1px solid #1d1d22;
+      vertical-align: middle;
+      text-align: center;
+    }
+
+    tbody tr:nth-child(even) td {
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    tbody tr:hover td {
+      background: rgba(239, 68, 68, 0.08);
+    }
+
+    td.col-bold {
+      font-weight: 700;
+    }
+
+    td.col-desc {
+      text-align: left;
+      min-width: 280px;
+      max-width: 420px;
+      white-space: normal;
+      line-height: 1.38;
+    }
+
+    td.col-prov {
+      min-width: 150px;
+      max-width: 220px;
+      white-space: normal;
+      font-weight: 600;
+    }
+
+    td.col-assunto {
+      min-width: 110px;
+      max-width: 150px;
+      white-space: normal;
+    }
+
+    td.status-procedente {
+      background: var(--ok-bg) !important;
+      color: var(--ok-text) !important;
+      font-weight: 700;
+    }
+
+    td.status-improcedente {
+      background: var(--bad-bg) !important;
+      color: var(--bad-text) !important;
+      font-weight: 700;
+    }
+
+    td.status-inconclusivo {
+      background: var(--warn-bg) !important;
+      color: var(--warn-text) !important;
+      font-weight: 700;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+      font-size: 0.92rem;
+    }
+
+    .footer-note {
+      margin-top: 14px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    @media print {
+      body {
+        background: #ffffff;
+        color: #000000;
+        padding: 0;
+      }
+      .topbar, .toast, .search-panel, .footer-note {
+        display: none !important;
+      }
+      .kpis {
+        grid-template-columns: repeat(4, 1fr) 1.6fr;
+        gap: 8px;
+        margin-bottom: 10px;
+      }
+      .ranking-item {
+        background: #f8fafc;
+        border-color: #cbd5e1;
+      }
+      .ranking-name, .ranking-count {
+        color: #0f172a;
+      }
+      .kpi-card, .table-panel {
+        background: #ffffff;
+        color: #000000;
+        border: 1px solid #94a3b8;
+      }
+      table {
+        min-width: 100%;
+        font-size: 0.65rem;
+      }
+      thead th {
+        background: #e2e8f0;
+        color: #0f172a;
+        border-color: #94a3b8;
+      }
+      tbody td {
+        color: #000000;
+        border-color: #94a3b8;
+        background: #ffffff;
+      }
+      td.status-procedente {
+        background: #d9ead3 !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      td.status-improcedente {
+        background: #f4cccc !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      td.status-inconclusivo {
+        background: #fff2cc !important;
+        color: #000000 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="title-group">
+        <h1>
+          <span>Consulta de Ocorrências por Matrícula</span>
+          <span class="badge">CNO / CMO</span>
+        </h1>
+        <p class="subtitle" id="metaLine">
+          Importe a planilha <strong>RECLAMAÇÕES CNO.CMO.xlsx</strong> e digite a matrícula do motorista para visualizar e exportar todas as ocorrências.
+        </p>
+      </div>
+      <div class="actions">
+        <label class="btn-label" for="xlsxInput">
+          <span>Importar Planilha (.xlsx)</span>
+        </label>
+        <input type="file" id="xlsxInput" accept=".xlsx,.xls" />
+        <button type="button" id="btnPrint">Imprimir / PDF</button>
+        <button type="button" class="primary" id="btnExport">Exportar (.xlsx)</button>
+      </div>
+    </header>
+
+    <div id="toast" class="toast" role="status" aria-live="polite">
+      <span id="toastMsg"></span>
+      <button type="button" id="toastClose" style="padding: 4px 10px; font-size: 0.78rem;">Fechar</button>
+    </div>
+
+    <section class="search-panel">
+      <div class="field">
+        <label for="matriculaInput">Matrícula do Motorista</label>
+        <input
+          type="text"
+          id="matriculaInput"
+          placeholder="Ex.: 5718, 5613, 5209... (deixe vazio para ver todas)"
+          autocomplete="off"
+        />
+      </div>
+      <div class="field">
+        <label for="yearFilter">Ano</label>
+        <select id="yearFilter">
+          <option value="ALL">Todos os anos</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="statusFilter">Procedência</label>
+        <select id="statusFilter">
+          <option value="ALL">Todas</option>
+          <option value="Procedente">Procedente</option>
+          <option value="Improcedente">Improcedente</option>
+          <option value="Inconclusivo">Inconclusivo</option>
+        </select>
+      </div>
+      <div>
+        <button type="button" id="btnClearFilter" style="height: 40px;">Limpar Filtros</button>
+      </div>
+
+      <div class="field">
+        <label for="assuntoFilter">Assunto</label>
+        <select id="assuntoFilter">
+          <option value="ALL">Todos os assuntos</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="linhaFilter">Linha</label>
+        <input
+          type="text"
+          id="linhaFilter"
+          list="linhaList"
+          placeholder="Ex.: 1946, 1963..."
+          autocomplete="off"
+        />
+        <datalist id="linhaList"></datalist>
+      </div>
+      <div class="field">
+        <label for="veicFilter">Veículo</label>
+        <input
+          type="text"
+          id="veicFilter"
+          list="veicList"
+          placeholder="Ex.: 1830, 1913..."
+          autocomplete="off"
+        />
+        <datalist id="veicList"></datalist>
+      </div>
+      <div class="field">
+        <label for="nomeFilter">Nome</label>
+        <select id="nomeFilter">
+          <option value="ALL">Todos</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="monthStartFilter">Mês Inicial</label>
+        <select id="monthStartFilter">
+          <option value="ALL">Todos</option>
+          <option value="1">JAN</option>
+          <option value="2">FEV</option>
+          <option value="3">MAR</option>
+          <option value="4">ABR</option>
+          <option value="5">MAI</option>
+          <option value="6">JUN</option>
+          <option value="7">JUL</option>
+          <option value="8">AGO</option>
+          <option value="9">SET</option>
+          <option value="10">OUT</option>
+          <option value="11">NOV</option>
+          <option value="12">DEZ</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="monthEndFilter">Mês Final</label>
+        <select id="monthEndFilter">
+          <option value="ALL">Todos</option>
+          <option value="1">JAN</option>
+          <option value="2">FEV</option>
+          <option value="3">MAR</option>
+          <option value="4">ABR</option>
+          <option value="5">MAI</option>
+          <option value="6">JUN</option>
+          <option value="7">JUL</option>
+          <option value="8">AGO</option>
+          <option value="9">SET</option>
+          <option value="10">OUT</option>
+          <option value="11">NOV</option>
+          <option value="12">DEZ</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="kpis">
+      <div class="kpi-card highlight">
+        <div class="kpi-label">Ocorrências Encontradas</div>
+        <div class="kpi-value" id="kpiTotal">0</div>
+        <div class="kpi-sub" id="kpiTotalSub">Base não carregada</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Procedentes</div>
+        <div class="kpi-value" id="kpiProc" style="color: #86efac;">0</div>
+        <div class="kpi-sub">Confirmadas</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Improcedentes</div>
+        <div class="kpi-value" id="kpiImproc" style="color: #fca5a5;">0</div>
+        <div class="kpi-sub">Não confirmadas</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Inconclusivas</div>
+        <div class="kpi-value" id="kpiInconc" style="color: #fde68a;">0</div>
+        <div class="kpi-sub">Sem evidência / imagens</div>
+      </div>
+      <div class="kpi-card ranking-card">
+        <div class="kpi-label">Top 3 Ocorrências</div>
+        <div id="kpiTop3" class="ranking-empty">Carregue a planilha para ver o ranking</div>
+      </div>
+    </section>
+
+    <div class="table-panel">
+      <div class="table-scroll">
+        <table id="occTable">
+          <thead>
+            <tr>
+              <th>Aba</th>
+              <th>REF</th>
+              <th>Nome</th>
+              <th>Data</th>
+              <th>Hora</th>
+              <th>Veic.</th>
+              <th>Linha</th>
+              <th>Emp</th>
+              <th>Matrícula</th>
+              <th>Assunto</th>
+              <th>Texto Descrição</th>
+              <th>Sent.</th>
+              <th>Data receb. recl</th>
+              <th>Horário</th>
+              <th>PROVIDÊNCIA</th>
+              <th>Encaminhamento</th>
+              <th>Data de envio</th>
+              <th>Data de retorno</th>
+              <th>Procedência</th>
+            </tr>
+          </thead>
+          <tbody id="tableBody">
+            <tr>
+              <td colspan="19" class="empty-state">
+                Clique em <strong>Importar Planilha (.xlsx)</strong> para carregar <em>RECLAMAÇÕES CNO.CMO.xlsx</em>.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="footer-note">
+      <span>Dica: a busca por matrícula encontra tanto valores exatos (ex.: <strong>5718</strong>) quanto registros combinados (ex.: <strong>3730 (5730)</strong>).</span>
+      <span id="statusInfo">Pronto</span>
+    </div>
+  </div>
+
+  <script>
+    let allRecords = [];
+    let currentFileName = '';
+
+    function showToast(msg, isOk = false) {
+      const el = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      el.classList.toggle('ok', isOk);
+      el.classList.add('show');
+    }
+
+    document.getElementById('toastClose').addEventListener('click', () => {
+      document.getElementById('toast').classList.remove('show');
+    });
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function formatExcelDate(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (val instanceof Date && !isNaN(val)) {
+        return `${pad2(val.getDate())}/${pad2(val.getMonth() + 1)}/${val.getFullYear()}`;
+      }
+      if (typeof val === 'number') {
+        const d = XLSX.SSF.parse_date_code(val);
+        if (d && d.y >= 1900) {
+          return `${pad2(d.d)}/${pad2(d.m)}/${d.y}`;
+        }
+      }
+      const s = String(val).trim();
+      const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+      return s;
+    }
+
+    function formatExcelTime(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (val instanceof Date && !isNaN(val)) {
+        return `${pad2(val.getHours())}:${pad2(val.getMinutes())}`;
+      }
+      if (typeof val === 'number') {
+        const frac = val % 1;
+        const totalMin = Math.round(frac * 24 * 60);
+        const h = Math.floor(totalMin / 60) % 24;
+        const m = totalMin % 60;
+        return `${pad2(h)}:${pad2(m)}`;
+      }
+      const s = String(val).trim();
+      const m = s.match(/(\d{1,2}):(\d{2})/);
+      if (m) return `${pad2(m[1])}:${m[2]}`;
+      return s;
+    }
+
+    function cleanCellText(val) {
+      if (val === null || val === undefined) return '';
+      return String(val).trim();
+    }
+
+    function normalizeHeader(s) {
+      return String(s || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]/g, '');
+    }
+
+    function detectYearFromRecord(sheetName, dataStr) {
+      const mData = String(dataStr || '').match(/(\d{4})$/);
+      if (mData) return mData[1];
+      const mSheet = String(sheetName || '').match(/(\d{2})$/);
+      if (mSheet) return '20' + mSheet[1];
+      return '';
+    }
+
+    function detectMonthFromRecord(sheetName, dataStr) {
+      const mData = String(dataStr || '').match(/^\d{2}\/(\d{2})\/\d{4}$/);
+      if (mData) {
+        const mNum = parseInt(mData[1], 10);
+        if (mNum >= 1 && mNum <= 12) return mNum;
+      }
+      const s = normalizeHeader(sheetName || '');
+      const monthPrefixes = [
+        ['jan', 1], ['fev', 2], ['mar', 3], ['abr', 4],
+        ['mai', 5], ['jun', 6], ['jul', 7], ['ago', 8],
+        ['set', 9], ['out', 10], ['nov', 11], ['dez', 12]
+      ];
+      for (const [pref, num] of monthPrefixes) {
+        if (s.startsWith(pref)) return num;
+      }
+      return 0;
+    }
+
+    function isIgnoredSheet(name) {
+      const n = normalizeHeader(name);
+      return (
+        n.includes('analise') ||
+        n.includes('porlinha') ||
+        n.includes('impressao') ||
+        n.includes('atrasos')
+      );
+    }
+
+    function parseWorkbook(wb, fileName) {
+      const records = [];
+      const yearsSet = new Set();
+
+      for (const sheetName of wb.SheetNames) {
+        if (isIgnoredSheet(sheetName)) continue;
+        const ws = wb.Sheets[sheetName];
+        if (!ws) continue;
+
+        const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+        if (!matrix || matrix.length < 2) continue;
+
+        let headerIdx = -1;
+        for (let i = 0; i < Math.min(matrix.length, 10); i++) {
+          const rowNorm = matrix[i].map(normalizeHeader);
+          if (rowNorm.includes('ref') && rowNorm.includes('matricula')) {
+            headerIdx = i;
+            break;
+          }
+        }
+        if (headerIdx === -1) continue;
+
+        const headerRow = matrix[headerIdx].map(normalizeHeader);
+        const colIdx = (candidates) => {
+          for (const c of candidates) {
+            const idx = headerRow.findIndex((h) => h === c || (c.length > 4 && h.startsWith(c)));
+            if (idx !== -1) return idx;
+          }
+          return -1;
+        };
+
+        const cRef = colIdx(['ref']);
+        const cNome = colIdx(['nome']);
+        const cData = colIdx(['data']);
+        const cHora = colIdx(['hora']);
+        const cVeic = colIdx(['veic', 'veiculo']);
+        const cLinha = colIdx(['linha']);
+        const cEmp = colIdx(['emp', 'empresa']);
+        const cMat = colIdx(['matricula']);
+        const cAssunto = colIdx(['assunto']);
+        const cDesc = colIdx(['textodescricao', 'descricao']);
+        const cSent = colIdx(['sent', 'sentido']);
+        const cDataRec = colIdx(['datarecebrecl', 'datarecebimento']);
+        const cHorRec = colIdx(['horario']);
+        const cProv = colIdx(['providencia']);
+        const cEnc = colIdx(['encaminhamento']);
+        const cDataEnv = colIdx(['datadeenvio', 'dataenvio']);
+        const cDataRet = colIdx(['dataderetorno', 'dataretorno']);
+        const cProc = colIdx(['procedencia']);
+
+        for (let r = headerIdx + 1; r < matrix.length; r++) {
+          const row = matrix[r];
+          if (!row || row.length === 0) continue;
+
+          const refVal = cRef !== -1 ? cleanCellText(row[cRef]) : '';
+          const matVal = cMat !== -1 ? cleanCellText(row[cMat]) : '';
+          const descVal = cDesc !== -1 ? cleanCellText(row[cDesc]) : '';
+
+          if (!refVal && !matVal && !descVal) continue;
+          if (normalizeHeader(refVal) === 'ref' || normalizeHeader(refVal) === 'total') continue;
+
+          const dataStr = cData !== -1 ? formatExcelDate(row[cData]) : '';
+          const year = detectYearFromRecord(sheetName, dataStr);
+          const month = detectMonthFromRecord(sheetName, dataStr);
+          if (year) yearsSet.add(year);
+
+          records.push({
+            sheet: sheetName,
+            year,
+            month,
+            ref: refVal,
+            nome: cNome !== -1 ? cleanCellText(row[cNome]) : '',
+            data: dataStr,
+            hora: cHora !== -1 ? formatExcelTime(row[cHora]) : '',
+            veic: cVeic !== -1 ? cleanCellText(row[cVeic]) : '',
+            linha: cLinha !== -1 ? cleanCellText(row[cLinha]) : '',
+            emp: cEmp !== -1 ? cleanCellText(row[cEmp]) : '',
+            matricula: matVal,
+            assunto: cAssunto !== -1 ? cleanCellText(row[cAssunto]) : '',
+            descricao: descVal,
+            sent: cSent !== -1 ? cleanCellText(row[cSent]) : '',
+            dataRec: cDataRec !== -1 ? formatExcelDate(row[cDataRec]) : '',
+            horario: cHorRec !== -1 ? formatExcelTime(row[cHorRec]) : '',
+            providencia: cProv !== -1 ? cleanCellText(row[cProv]) : '',
+            encaminhamento: cEnc !== -1 ? cleanCellText(row[cEnc]) : '',
+            dataEnvio: cDataEnv !== -1 ? formatExcelDate(row[cDataEnv]) : '',
+            dataRetorno: cDataRet !== -1 ? formatExcelDate(row[cDataRet]) : '',
+            procedencia: cProc !== -1 ? cleanCellText(row[cProc]) : ''
+          });
+        }
+      }
+
+      const yearSel = document.getElementById('yearFilter');
+      const prevYear = yearSel.value;
+      const years = [...yearsSet].sort().reverse();
+      yearSel.innerHTML = `<option value="ALL">Todos os anos</option>` +
+        years.map((y) => `<option value="${y}">${y}</option>`).join('');
+      if (years.includes(prevYear)) yearSel.value = prevYear;
+
+      const assuntos = [...new Set(records.map((r) => r.assunto).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const assuntoSel = document.getElementById('assuntoFilter');
+      const prevAssunto = assuntoSel.value;
+      assuntoSel.innerHTML = `<option value="ALL">Todos os assuntos</option>` +
+        assuntos.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+      if (assuntos.includes(prevAssunto)) assuntoSel.value = prevAssunto;
+
+      const linhas = [...new Set(records.map((r) => r.linha).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+      document.getElementById('linhaList').innerHTML =
+        linhas.map((l) => `<option value="${escapeHtml(l)}"></option>`).join('');
+
+      const veics = [...new Set(records.map((r) => r.veic).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+      document.getElementById('veicList').innerHTML =
+        veics.map((v) => `<option value="${escapeHtml(v)}"></option>`).join('');
+
+      const nomes = [...new Set(records.map((r) => r.nome).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, 'pt-BR'));
+      const nomeSel = document.getElementById('nomeFilter');
+      const prevNome = nomeSel.value;
+      nomeSel.innerHTML = `<option value="ALL">Todos</option>` +
+        nomes.map((n) => `<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join('');
+      if (nomes.includes(prevNome)) nomeSel.value = prevNome;
+
+      currentFileName = fileName;
+      allRecords = records;
+      document.getElementById('metaLine').innerHTML =
+        `Planilha carregada: <strong>${escapeHtml(fileName)}</strong> • <strong>${records.length}</strong> ocorrências lidas em todas as abas mensais.`;
+      document.getElementById('statusInfo').textContent = `${records.length} registros em memória`;
+      render();
+      showToast(`Sucesso! ${records.length} ocorrências carregadas de "${fileName}".`, true);
+    }
+
+    function getFilteredRecords() {
+      const matQ = document.getElementById('matriculaInput').value.trim().toLowerCase();
+      const yearQ = document.getElementById('yearFilter').value;
+      const statusQ = document.getElementById('statusFilter').value.toLowerCase();
+      const assuntoQ = document.getElementById('assuntoFilter').value.toLowerCase();
+      const linhaQ = document.getElementById('linhaFilter').value.trim().toLowerCase();
+      const veicQ = document.getElementById('veicFilter').value.trim().toLowerCase();
+      const nomeQ = document.getElementById('nomeFilter').value.toLowerCase();
+      const mStartVal = document.getElementById('monthStartFilter').value;
+      const mEndVal = document.getElementById('monthEndFilter').value;
+      const mStart = mStartVal !== 'ALL' ? parseInt(mStartVal, 10) : null;
+      const mEnd = mEndVal !== 'ALL' ? parseInt(mEndVal, 10) : null;
+
+      return allRecords.filter((rec) => {
+        if (matQ && !rec.matricula.toLowerCase().includes(matQ)) return false;
+        if (yearQ !== 'ALL' && rec.year !== yearQ) return false;
+        if (statusQ !== 'all' && rec.procedencia.toLowerCase() !== statusQ) return false;
+        if (assuntoQ !== 'all' && rec.assunto.toLowerCase() !== assuntoQ) return false;
+        if (linhaQ && !rec.linha.toLowerCase().includes(linhaQ)) return false;
+        if (veicQ && !rec.veic.toLowerCase().includes(veicQ)) return false;
+        if (nomeQ !== 'all' && rec.nome.toLowerCase() !== nomeQ) return false;
+        if (mStart !== null || mEnd !== null) {
+          if (!rec.month) return false;
+          if (mStart !== null && mEnd !== null) {
+            if (mStart <= mEnd) {
+              if (rec.month < mStart || rec.month > mEnd) return false;
+            } else {
+              // Intervalo cruzando virada de ano (ex.: NOV a FEV)
+              if (rec.month < mStart && rec.month > mEnd) return false;
+            }
+          } else if (mStart !== null) {
+            if (rec.month < mStart) return false;
+          } else if (mEnd !== null) {
+            if (rec.month > mEnd) return false;
+          }
+        }
+        return true;
+      });
+    }
+
+    function getStatusClass(proc) {
+      const p = String(proc || '').trim().toLowerCase();
+      if (p === 'procedente') return 'status-procedente';
+      if (p === 'improcedente') return 'status-improcedente';
+      if (p === 'inconclusivo') return 'status-inconclusivo';
+      return '';
+    }
+
+    function render() {
+      const rows = getFilteredRecords();
+      const matQ = document.getElementById('matriculaInput').value.trim();
+
+      let proc = 0;
+      let improc = 0;
+      let inconc = 0;
+      for (const r of rows) {
+        const p = r.procedencia.toLowerCase();
+        if (p === 'procedente') proc++;
+        else if (p === 'improcedente') improc++;
+        else if (p === 'inconclusivo') inconc++;
+      }
+
+      document.getElementById('kpiTotal').textContent = String(rows.length);
+      document.getElementById('kpiTotalSub').textContent = allRecords.length === 0
+        ? 'Base não carregada'
+        : (matQ ? `Matrícula: ${matQ}` : `Exibindo de ${allRecords.length} no total`);
+      document.getElementById('kpiProc').textContent = String(proc);
+      document.getElementById('kpiImproc').textContent = String(improc);
+      document.getElementById('kpiInconc').textContent = String(inconc);
+
+      const top3El = document.getElementById('kpiTop3');
+      if (allRecords.length === 0) {
+        top3El.className = 'ranking-empty';
+        top3El.textContent = 'Carregue a planilha para ver o ranking';
+      } else if (rows.length === 0) {
+        top3El.className = 'ranking-empty';
+        top3El.textContent = 'Nenhuma ocorrência no filtro atual';
+      } else {
+        const countMap = new Map();
+        for (const r of rows) {
+          const raw = (r.assunto || '').trim();
+          if (!raw) continue;
+          const key = raw.toLowerCase();
+          if (!countMap.has(key)) {
+            countMap.set(key, { label: raw, count: 0 });
+          }
+          countMap.get(key).count++;
+        }
+        const top3 = [...countMap.values()]
+          .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'pt-BR'))
+          .slice(0, 3);
+
+        if (top3.length === 0) {
+          top3El.className = 'ranking-empty';
+          top3El.textContent = 'Sem assunto preenchido';
+        } else {
+          top3El.className = '';
+          top3El.innerHTML = `<ul class="ranking-list">` + top3.map((item, idx) => `
+            <li class="ranking-item" title="${escapeHtml(item.label)}">
+              <span class="ranking-left">
+                <span class="ranking-pos">${idx + 1}º</span>
+                <span class="ranking-name">${escapeHtml(item.label)}</span>
+              </span>
+              <span class="ranking-count">${item.count}</span>
+            </li>
+          `).join('') + `</ul>`;
+        }
+      }
+
+      const tbody = document.getElementById('tableBody');
+      if (allRecords.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="19" class="empty-state">
+              Clique em <strong>Importar Planilha (.xlsx)</strong> para carregar <em>RECLAMAÇÕES CNO.CMO.xlsx</em>.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      if (rows.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="19" class="empty-state">
+              Nenhuma ocorrência encontrada para os filtros aplicados.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = rows.map((r) => `
+        <tr>
+          <td>${escapeHtml(r.sheet)}</td>
+          <td class="col-bold">${escapeHtml(r.ref)}</td>
+          <td>${escapeHtml(r.nome)}</td>
+          <td>${escapeHtml(r.data)}</td>
+          <td>${escapeHtml(r.hora)}</td>
+          <td>${escapeHtml(r.veic)}</td>
+          <td>${escapeHtml(r.linha)}</td>
+          <td>${escapeHtml(r.emp)}</td>
+          <td class="col-bold">${escapeHtml(r.matricula)}</td>
+          <td class="col-assunto">${escapeHtml(r.assunto)}</td>
+          <td class="col-desc">${escapeHtml(r.descricao)}</td>
+          <td>${escapeHtml(r.sent)}</td>
+          <td>${escapeHtml(r.dataRec)}</td>
+          <td>${escapeHtml(r.horario)}</td>
+          <td class="col-prov">${escapeHtml(r.providencia)}</td>
+          <td class="col-bold">${escapeHtml(r.encaminhamento)}</td>
+          <td class="col-bold">${escapeHtml(r.dataEnvio)}</td>
+          <td>${escapeHtml(r.dataRetorno)}</td>
+          <td class="${getStatusClass(r.procedencia)}">${escapeHtml(r.procedencia)}</td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('xlsxInput').addEventListener('change', async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+        parseWorkbook(wb, file.name);
+      } catch (err) {
+        showToast(`Erro ao ler a planilha: ${err.message || err}`);
+      } finally {
+        ev.target.value = '';
+      }
+    });
+
+    document.getElementById('matriculaInput').addEventListener('input', render);
+    document.getElementById('yearFilter').addEventListener('change', render);
+    document.getElementById('statusFilter').addEventListener('change', render);
+    document.getElementById('assuntoFilter').addEventListener('change', render);
+    document.getElementById('linhaFilter').addEventListener('input', render);
+    document.getElementById('veicFilter').addEventListener('input', render);
+    document.getElementById('nomeFilter').addEventListener('change', render);
+    document.getElementById('monthStartFilter').addEventListener('change', render);
+    document.getElementById('monthEndFilter').addEventListener('change', render);
+    document.getElementById('btnClearFilter').addEventListener('click', () => {
+      document.getElementById('matriculaInput').value = '';
+      document.getElementById('yearFilter').value = 'ALL';
+      document.getElementById('statusFilter').value = 'ALL';
+      document.getElementById('assuntoFilter').value = 'ALL';
+      document.getElementById('linhaFilter').value = '';
+      document.getElementById('veicFilter').value = '';
+      document.getElementById('nomeFilter').value = 'ALL';
+      document.getElementById('monthStartFilter').value = 'ALL';
+      document.getElementById('monthEndFilter').value = 'ALL';
+      render();
+    });
+
+    document.getElementById('btnPrint').addEventListener('click', () => {
+      window.print();
+    });
+
+    document.getElementById('btnExport').addEventListener('click', async () => {
+      const rows = getFilteredRecords();
+      if (!rows.length) {
+        showToast('Não há ocorrências para exportar.');
+        return;
+      }
+
+      const matLabel = document.getElementById('matriculaInput').value.trim().replace(/[^a-zA-Z0-9_-]/g, '') || 'todas';
+      const fileName = `ocorrencias_matricula_${matLabel}.xlsx`;
+
+      const headers = [
+        'ABA', 'REF', 'Nome', 'Data', 'Hora', 'Veic.', 'Linha', 'Emp',
+        'Matrícula', 'Assunto', 'Texto Descrição:', 'Sent.',
+        'Data receb. recl', 'Horário', 'PROVIDÊNCIA',
+        'Encaminhamento', 'Data de envio', 'Data de retorno', 'Procedência'
+      ];
+
+      try {
+        if (window.ExcelJS) {
+          const wb = new ExcelJS.Workbook();
+          const ws = wb.addWorksheet('Ocorrências');
+          ws.views = [{ showGridLines: true }];
+
+          const hRow = ws.addRow(headers);
+          hRow.height = 24;
+          const thinBorder = {
+            top: { style: 'thin', color: { argb: 'FF9CA3AF' } },
+            left: { style: 'thin', color: { argb: 'FF9CA3AF' } },
+            bottom: { style: 'thin', color: { argb: 'FF9CA3AF' } },
+            right: { style: 'thin', color: { argb: 'FF9CA3AF' } }
+          };
+
+          for (let c = 1; c <= headers.length; c++) {
+            const cell = hRow.getCell(c);
+            cell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F2937' } };
+            cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+            cell.border = thinBorder;
+          }
+
+          rows.forEach((r) => {
+            const row = ws.addRow([
+              r.sheet, r.ref, r.nome, r.data, r.hora, r.veic, r.linha, r.emp,
+              r.matricula, r.assunto, r.descricao, r.sent,
+              r.dataRec, r.horario, r.providencia,
+              r.encaminhamento, r.dataEnvio, r.dataRetorno, r.procedencia
+            ]);
+
+            for (let c = 1; c <= headers.length; c++) {
+              const cell = row.getCell(c);
+              cell.font = {
+                name: 'Calibri',
+                size: 10,
+                bold: [2, 9, 15, 16, 17, 19].includes(c)
+              };
+              cell.alignment = {
+                horizontal: c === 11 ? 'left' : 'center',
+                vertical: 'middle',
+                wrapText: true
+              };
+              cell.border = thinBorder;
+            }
+
+            const pCell = row.getCell(19);
+            const pVal = r.procedencia.toLowerCase();
+            if (pVal === 'procedente') {
+              pCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9EAD3' } };
+            } else if (pVal === 'improcedente') {
+              pCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF4CCCC' } };
+            } else if (pVal === 'inconclusivo') {
+              pCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+            }
+          });
+
+          ws.columns = [
+            { width: 9 },  // ABA
+            { width: 10 }, // REF
+            { width: 14 }, // Nome
+            { width: 12 }, // Data
+            { width: 8 },  // Hora
+            { width: 8 },  // Veic
+            { width: 8 },  // Linha
+            { width: 7 },  // Emp
+            { width: 11 }, // Matricula
+            { width: 18 }, // Assunto
+            { width: 48 }, // Texto Descrição
+            { width: 10 }, // Sent
+            { width: 13 }, // Data receb
+            { width: 8 },  // Horario
+            { width: 24 }, // PROVIDENCIA
+            { width: 15 }, // Encaminhamento
+            { width: 13 }, // Data envio
+            { width: 13 }, // Data retorno
+            { width: 14 }  // Procedencia
+          ];
+
+          const buf = await wb.xlsx.writeBuffer();
+          const blob = new Blob([buf], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          a.click();
+          URL.revokeObjectURL(url);
+          showToast(`Arquivo "${fileName}" exportado com ${rows.length} ocorrências.`, true);
+          return;
+        }
+      } catch (e) {
+        // Fallback para SheetJS
+      }
+
+      const data = [
+        headers,
+        ...rows.map((r) => [
+          r.sheet, r.ref, r.nome, r.data, r.hora, r.veic, r.linha, r.emp,
+          r.matricula, r.assunto, r.descricao, r.sent,
+          r.dataRec, r.horario, r.providencia,
+          r.encaminhamento, r.dataEnvio, r.dataRetorno, r.procedencia
+        ])
+      ];
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(data);
+      XLSX.utils.book_append_sheet(wb, ws, 'Ocorrências');
+      XLSX.writeFile(wb, fileName);
+      showToast(`Arquivo "${fileName}" exportado com ${rows.length} ocorrências.`, true);
+    });
+  </script>
+</body>
+</html>
